@@ -1,0 +1,6 @@
+# Cloudflare Workers static-asset redirects. One rule per line: <from> <to> <status>
+# https://developers.cloudflare.com/workers/static-assets/redirects/
+
+# Vanity shortlinks
+/github  https://github.com/kutup-project/kutup-inference  302
+/hf      https://huggingface.co/kutup-project               302

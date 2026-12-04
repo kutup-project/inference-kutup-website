@@ -1,0 +1,70 @@
+---
+import Wordmark from './Wordmark.astro'
+import { LINKS } from '../consts'
+
+const columns = [
+  {
+    title: 'Inference',
+    links: [
+      { label: 'Recipes', href: '/recipes' },
+      { label: 'Benchmarks', href: '/benchmarks' },
+      { label: 'Recipes as JSON', href: '/api/recipes.json' },
+    ],
+  },
+  {
+    title: 'Project',
+    links: [
+      { label: 'GitHub', href: LINKS.github, external: true },
+      { label: 'Hugging Face', href: LINKS.huggingface, external: true },
+      { label: 'Request a recipe', href: LINKS.requestRecipe, external: true },
+      { label: 'Kutup', href: LINKS.kutup, external: true },
+    ],
+  },
+]
+---
+
+<footer class="border-t border-border bg-surface">
+  <div class="mx-auto grid max-w-6xl gap-10 px-6 py-12 sm:grid-cols-2 lg:grid-cols-4">
+    <div class="lg:col-span-2">
+      <Wordmark size={28} />
+      <p class="mt-3 max-w-sm text-sm text-muted">
+        vLLM on AMD Radeon AI PRO R9700: native 4-bit kernels, speculative decoding and recipes that
+        were run on real cards.
+      </p>
+    </div>
+
+    {
+      columns.map((col) => (
+        <div>
+          <h3 class="text-sm font-semibold text-fg">{col.title}</h3>
+          <ul class="mt-3 space-y-2">
+            {col.links.map((link) => (
+              <li>
+                <a
+                  href={link.href}
+                  target={'external' in link && link.external ? '_blank' : undefined}
+                  rel={'external' in link && link.external ? 'noopener noreferrer' : undefined}
+                  class="text-sm text-muted transition-colors hover:text-fg"
+                >
+                  {link.label}
+                  {'external' in link && link.external ? ' ↗' : ''}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))
+    }
+  </div>
+
+  <div class="border-t border-border">
+    <div class="rich mx-auto flex max-w-6xl flex-col gap-3 px-6 py-6 text-xs text-muted sm:flex-row sm:items-start sm:justify-between">
+      <p class="max-w-2xl">
+        A fork of <a href={LINKS.upstreamFork}>radiance-vllm-mxfp4</a>, built on
+        <a href={LINKS.upstreamRadiance}>vllm-radiance</a> and <a href={LINKS.vllm}>vLLM</a>.
+        Not affiliated with AMD, the vLLM project or the model publishers.
+      </p>
+      <p>© {new Date().getFullYear()} Kutup · <a href={`mailto:${LINKS.email}`}>{LINKS.email}</a></p>
+    </div>
+  </div>
+</footer>

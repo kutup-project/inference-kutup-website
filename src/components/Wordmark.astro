@@ -1,0 +1,16 @@
+---
+// The Kutup mark plus the product name. The mark itself is reproduced
+// unchanged (see KutupLogo.astro); only the label beside it is new.
+import KutupLogo from './KutupLogo.astro'
+interface Props {
+  size?: number
+}
+const { size = 30 } = Astro.props
+---
+
+<a href="/" class="flex items-center gap-2.5" aria-label="Kutup Inference home">
+  <KutupLogo size={size} />
+  <span class="text-lg font-semibold tracking-tight text-fg">
+    Kutup <span class="font-normal text-muted">Inference</span>
+  </span>
+</a>

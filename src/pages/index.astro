@@ -1,0 +1,142 @@
+---
+import Base from '../layouts/Base.astro'
+import Button from '../components/Button.astro'
+import Section from '../components/Section.astro'
+import CodeBlock from '../components/CodeBlock.astro'
+import RecipeCard from '../components/RecipeCard.astro'
+import KutupLogo from '../components/KutupLogo.astro'
+import { sortedRecipes } from '../data/recipes'
+import { LINKS } from '../consts'
+
+const featured = sortedRecipes().slice(0, 3)
+
+const stats = [
+  { value: '224 tok/s', label: 'Qwen3.8-27B, one stream, 2× R9700' },
+  { value: '190 tok/s', label: 'Qwen4-35B-A3B, one stream, 2× R9700' },
+  { value: '~940K', label: 'KV-cache tokens on two 32 GB cards' },
+  { value: '97.8%', label: 'GSM8K at 4-bit MXFP4' },
+]
+
+const features = [
+  {
+    title: 'Native MXFP4 on RDNA4',
+    body: '4-bit OCP MXFP4 weights run on a W4A8 FP8-WMMA GEMM written for gfx1201, not an emulation path. NVFP4 checkpoints are requantized to MXFP4 when they load.',
+  },
+  {
+    title: 'Speculative decoding',
+    body: 'A DFlash2 drafter proposes up to seven tokens per step and an int2 verify head checks them. Verification keeps the output distribution unchanged.',
+  },
+  {
+    title: 'P2P all-reduce',
+    body: 'Two cards talk over a one-shot PCIe P2P all-reduce instead of NCCL, with fused gated-delta-net and attention kernels for hybrid models.',
+  },
+  {
+    title: 'Detected, not configured',
+    body: 'Card count, tensor-parallel size and KV-cache size are detected at start. One card gets its own tuned profile; two cards get the current vLLM.',
+  },
+  {
+    title: 'One command to serve',
+    body: 'setup-mxfp4.sh once, then up.sh and down.sh. Everything runs in a container: no host ROCm, no host Python.',
+  },
+  {
+    title: 'Gated changes',
+    body: 'Each kernel change is measured on its own and gated on GSM8K, perplexity or byte-identical output before it ships.',
+  },
+]
+
+const quick = `git clone https://github.com/kutup-project/kutup-inference
+cd kutup-inference
+./setup-mxfp4.sh   # once: image, checkpoint, drafter (~40 GiB download)
+./up.sh            # serves http://localhost:8080/v1`
+---
+
+<Base>
+  <section class="bg-glacier">
+    <div class="mx-auto grid max-w-6xl items-center gap-12 px-6 py-20 sm:py-28 lg:grid-cols-[1.1fr_1fr]">
+      <div>
+        <p class="text-sm font-semibold uppercase tracking-widest text-ice">Kutup Inference</p>
+        <h1 class="mt-4 text-balance text-4xl font-bold tracking-tight text-fg sm:text-6xl">
+          Fast vLLM on AMD Radeon AI PRO R9700
+        </h1>
+        <p class="mt-6 max-w-xl text-pretty text-lg text-muted">
+          A vLLM fork for RDNA4 (gfx1201) with native 4-bit kernels, speculative decoding and a P2P
+          all-reduce, plus recipes that were run and measured on real cards.
+        </p>
+        <div class="mt-8 flex flex-wrap gap-3">
+          <Button href="/recipes" size="lg">Browse recipes</Button>
+          <Button href={LINKS.github} size="lg" variant="secondary" external>GitHub ↗</Button>
+        </div>
+      </div>
+      <div>
+        <CodeBlock code={quick} title="quick start" />
+        <p class="mt-3 text-xs text-muted">
+          Needs Linux with the amdgpu driver, Docker and ~60 GiB of disk. The first start compiles kernels
+          (5-15 minutes).
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="border-y border-border bg-surface">
+    <dl class="mx-auto grid max-w-6xl grid-cols-2 gap-6 px-6 py-10 lg:grid-cols-4">
+      {stats.map((s) => (
+        <div>
+          <dd class="font-mono text-3xl font-semibold tracking-tight text-fg">{s.value}</dd>
+          <dt class="mt-1 text-sm text-muted">{s.label}</dt>
+        </div>
+      ))}
+    </dl>
+  </section>
+
+  <Section id="recipes" eyebrow="Recipes" title="Start from a tested setup" subtitle="Setup, launch command and measured numbers for each model, per card count.">
+    <div class="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {featured.map((r) => <RecipeCard recipe={r} />)}
+    </div>
+    <div class="mt-8 text-center">
+      <Button href="/recipes" variant="secondary">All recipes →</Button>
+    </div>
+  </Section>
+
+  <div class="border-t border-border bg-surface">
+    <Section id="how-it-works" eyebrow="How it works" title="Built for one card class, all the way down" subtitle="Generic ROCm builds leave RDNA4 on fallback paths. This fork replaces them with kernels written for gfx1201.">
+      <div class="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {features.map((f) => (
+          <div class="rounded-2xl border border-border bg-ink p-6">
+            <h3 class="font-semibold text-fg">{f.title}</h3>
+            <p class="mt-2 text-sm text-muted">{f.body}</p>
+          </div>
+        ))}
+      </div>
+    </Section>
+  </div>
+
+  <Section eyebrow="Models" title="Quantized by Kutup" subtitle="MXFP4 checkpoints made with AMD Quark, published on Hugging Face.">
+    <div class="mx-auto mt-12 grid max-w-4xl gap-4 sm:grid-cols-2">
+      {[
+        { id: 'kutup-project/Qwen4-35B-A3B-Quark-MXFP4', body: 'Qwen4-35B-A3B with MXFP4 routed and shared experts; attention, linear attention and MTP kept in BF16.' },
+        { id: 'kutup-project/DaisyRose-27B-Quark-AWQ-MXFP4', body: 'DaisyRose-27B with AWQ calibration to MXFP4; vision tower, MTP head and lm_head kept in BF16.' },
+      ].map((m) => (
+        <a href={`https://huggingface.co/${m.id}`} target="_blank" rel="noopener noreferrer" class="group rounded-2xl border border-border bg-surface p-6 transition-colors hover:border-ice/50">
+          <p class="break-all font-mono text-sm text-fg group-hover:text-ice">{m.id} ↗</p>
+          <p class="mt-2 text-sm text-muted">{m.body}</p>
+        </a>
+      ))}
+    </div>
+  </Section>
+
+  <section class="bg-glacier border-t border-border">
+    <div class="rich mx-auto flex max-w-3xl flex-col items-center px-6 py-20 text-center">
+      <KutupLogo size={44} />
+      <h2 class="mt-6 text-balance text-3xl font-bold tracking-tight text-fg">Part of Kutup</h2>
+      <p class="mt-4 text-pretty text-muted">
+        Kutup builds end-to-end encrypted, self-hosted software. Kutup Inference is its work on serving open
+        models on hardware you own. It is a fork of <a href={LINKS.upstreamFork}>radiance-vllm-mxfp4</a> and
+        builds on <a href={LINKS.upstreamRadiance}>vllm-radiance</a> and <a href={LINKS.vllm}>vLLM</a>.
+      </p>
+      <div class="mt-8 flex flex-wrap justify-center gap-3">
+        <Button href={LINKS.kutup} variant="secondary" external>kutup.dev ↗</Button>
+        <Button href={LINKS.huggingface} variant="secondary" external>Hugging Face ↗</Button>
+      </div>
+    </div>
+  </section>
+</Base>

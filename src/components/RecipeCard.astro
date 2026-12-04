@@ -1,0 +1,49 @@
+---
+import StatusBadge from './StatusBadge.astro'
+import Tag from './Tag.astro'
+import { HARDWARE, type Recipe } from '../data/recipes'
+
+interface Props {
+  recipe: Recipe
+}
+const { recipe } = Astro.props
+const headline = recipe.hardware.flatMap((h) => h.metrics.slice(0, 1).map((m) => ({ hw: h.id, m })))[0]
+const hw = recipe.hardware.map((h) => h.id)
+---
+
+<a
+  href={`/recipes/${recipe.slug}`}
+  data-recipe-card
+  data-hardware={hw.join(' ')}
+  data-status={recipe.status}
+  data-search={`${recipe.name} ${recipe.family} ${recipe.checkpoint} ${recipe.precision.join(' ')}`.toLowerCase()}
+  class="group flex flex-col rounded-2xl border border-border bg-surface p-5 transition-colors hover:border-ice/50"
+>
+  <div class="flex items-start justify-between gap-3">
+    <div>
+      <p class="text-xs text-muted">{recipe.family} · {recipe.modality}</p>
+      <h3 class="mt-1 text-lg font-semibold tracking-tight text-fg group-hover:text-ice">{recipe.name}</h3>
+    </div>
+    <StatusBadge status={recipe.status} />
+  </div>
+  <p class="mt-3 line-clamp-3 text-sm text-muted">{recipe.summary}</p>
+  <div class="mt-4 flex flex-wrap gap-1.5">
+    <Tag>{recipe.params}</Tag>
+    {recipe.precision.map((p) => <Tag>{p}</Tag>)}
+  </div>
+  <div class="mt-auto flex items-end justify-between gap-3 border-t border-border pt-4 mt-5">
+    <p class="shrink-0 text-xs text-muted">{hw.map((h) => <span class="block whitespace-nowrap">{HARDWARE[h].short}</span>)}</p>
+    <p class="text-right text-xs text-muted">
+      {
+        headline ? (
+          <>
+            <span class="block font-mono text-base font-semibold text-fg">{headline.m.value}</span>
+            {headline.m.label}, {HARDWARE[headline.hw].short}
+          </>
+        ) : (
+          <span class="block font-mono text-base font-semibold text-fg">&nbsp;</span>
+        )
+      }
+    </p>
+  </div>
+</a>

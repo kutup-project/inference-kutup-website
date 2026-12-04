@@ -1,0 +1,223 @@
+---
+import Base from '../../layouts/Base.astro'
+import CodeBlock from '../../components/CodeBlock.astro'
+import StatusBadge from '../../components/StatusBadge.astro'
+import Tag from '../../components/Tag.astro'
+import { recipes, HARDWARE, type Recipe } from '../../data/recipes'
+import { repoFile } from '../../consts'
+
+export function getStaticPaths() {
+  return recipes.map((recipe) => ({ params: { slug: recipe.slug }, props: { recipe } }))
+}
+
+interface Props {
+  recipe: Recipe
+}
+const { recipe } = Astro.props
+const hf = (id: string) => `https://huggingface.co/${id}`
+const isHfId = (id: string) => id.includes('/')
+
+const python = `from openai import OpenAI
+
+client = OpenAI(base_url="http://localhost:8080/v1", api_key="none")
+reply = client.chat.completions.create(
+    model="${recipe.servedName}",
+    messages=[{"role": "user", "content": "Hello!"}],
+)
+print(reply.choices[0].message.content)`
+const curl = `curl http://localhost:8080/v1/chat/completions \\
+  -H 'Content-Type: application/json' \\
+  -d '{"model":"${recipe.servedName}","messages":[{"role":"user","content":"Hello!"}]}'`
+
+const facts = [
+  ['Checkpoint', recipe.checkpoint],
+  ...(recipe.drafter ? [['Drafter', recipe.drafter]] : []),
+  ['Parameters', recipe.params],
+  ['Served as', recipe.servedName],
+  ['Last updated', recipe.updated],
+]
+---
+
+<Base title={`${recipe.name} on R9700`} description={recipe.summary}>
+  <section class="bg-glacier">
+    <div class="mx-auto max-w-4xl px-6 pb-10 pt-12 sm:pt-16">
+      <a href="/recipes" class="text-sm text-muted hover:text-fg">← All recipes</a>
+      <div class="mt-6 flex flex-wrap items-center gap-3">
+        <StatusBadge status={recipe.status} />
+        <span class="text-sm text-muted">{recipe.family} · {recipe.modality}</span>
+      </div>
+      <h1 class="mt-3 text-balance text-4xl font-bold tracking-tight text-fg sm:text-5xl">{recipe.name}</h1>
+      <p class="mt-4 text-pretty text-lg text-muted">{recipe.summary}</p>
+      <div class="mt-5 flex flex-wrap gap-1.5">
+        {recipe.precision.map((p) => <Tag>{p}</Tag>)}
+      </div>
+
+      <dl class="mt-8 grid gap-x-8 gap-y-3 rounded-2xl border border-border bg-surface p-5 text-sm sm:grid-cols-2">
+        {facts.map(([k, v]) => (
+          <div class="flex min-w-0 flex-col">
+            <dt class="text-xs text-muted">{k}</dt>
+            <dd class="truncate font-mono text-fg">
+              {(k === 'Checkpoint' || k === 'Drafter') && isHfId(v) ? (
+                <a href={hf(v)} target="_blank" rel="noopener noreferrer" class="hover:text-ice">{v} ↗</a>
+              ) : v}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  </section>
+
+  <div class="mx-auto max-w-4xl space-y-14 px-6 pb-20">
+    <section>
+      <h2 class="text-2xl font-bold tracking-tight text-fg">1. Set up</h2>
+      <p class="mt-2 text-sm text-muted">
+        Linux with the amdgpu driver and Docker able to reach <code class="font-mono">/dev/kfd</code> and
+        <code class="font-mono">/dev/dri</code>. No host ROCm or Python.{recipe.disk && ` Disk: ${recipe.disk}.`}
+      </p>
+      <ol class="mt-6 space-y-6">
+        {recipe.setup.map((s) => (
+          <li>
+            <h3 class="mb-2 text-sm font-semibold text-fg">{s.title}</h3>
+            <CodeBlock code={s.code} />
+            {s.note && <p class="mt-2 text-sm text-muted">{s.note}</p>}
+          </li>
+        ))}
+      </ol>
+    </section>
+
+    <section id="serve">
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <h2 class="text-2xl font-bold tracking-tight text-fg">2. Serve</h2>
+        <div class="flex gap-2" role="radiogroup" aria-label="Hardware">
+          {recipe.hardware.map((h, i) => (
+            <label class="cursor-pointer rounded-lg border border-border px-3 py-1.5 text-sm text-muted transition-colors hover:text-fg has-[:checked]:border-ice/60 has-[:checked]:bg-surface-2 has-[:checked]:text-fg">
+              <input type="radio" name="hardware" value={h.id} class="sr-only" checked={i === 0} data-hw-radio />
+              {HARDWARE[h.id].short}
+            </label>
+          ))}
+        </div>
+      </div>
+
+      <!-- Every panel shares one grid cell: the tallest sets the height, so
+           switching hardware never moves the rest of the page. -->
+      <div class="mt-6 grid">
+        {recipe.hardware.map((h, i) => (
+          <div data-hw-panel={h.id} class:list={['[grid-area:1/1] space-y-8', i !== 0 && 'invisible']} aria-hidden={i !== 0 ? 'true' : undefined}>
+            <dl class="grid gap-3 text-sm sm:grid-cols-3">
+              <div class="rounded-xl border border-border bg-surface p-4">
+                <dt class="text-xs text-muted">Engine</dt><dd class="mt-1 text-fg">{h.engine}</dd>
+              </div>
+              <div class="rounded-xl border border-border bg-surface p-4">
+                <dt class="text-xs text-muted">Context</dt><dd class="mt-1 text-fg">{h.context}</dd>
+              </div>
+              <div class="rounded-xl border border-border bg-surface p-4">
+                <dt class="text-xs text-muted">Requests at once</dt><dd class="mt-1 text-fg">{h.concurrency ?? 'launcher default'}</dd>
+              </div>
+            </dl>
+
+            <div class="space-y-6">
+              {h.serve.map((s) => (
+                <div>
+                  <h3 class="mb-2 text-sm font-semibold text-fg">{s.title}</h3>
+                  <CodeBlock code={s.code} />
+                  {s.note && <p class="mt-2 text-sm text-muted">{s.note}</p>}
+                </div>
+              ))}
+            </div>
+
+            <div>
+              <h3 class="text-lg font-semibold text-fg">Measured on {HARDWARE[h.id].label}</h3>
+              {h.metrics.length > 0 ? (
+                <>
+                  <dl class="mt-4 grid gap-3 sm:grid-cols-3">
+                    {h.metrics.map((m) => (
+                      <div class="rounded-xl border border-border bg-surface p-4">
+                        <dd class="font-mono text-xl font-semibold text-fg">{m.value}</dd>
+                        <dt class="mt-1 text-xs text-muted">{m.label}</dt>
+                      </div>
+                    ))}
+                  </dl>
+                  {h.measured && <p class="mt-3 text-xs text-muted">{h.measured}</p>}
+                </>
+              ) : (
+                <p class="mt-3 rounded-xl border border-dashed border-border p-4 text-sm text-muted">
+                  Not benchmarked on this hardware yet.
+                </p>
+              )}
+              {h.notes?.map((n) => <p class="mt-3 text-sm text-muted">{n}</p>)}
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    {recipe.table && (
+      <section>
+        <h2 class="text-2xl font-bold tracking-tight text-fg">{recipe.table.caption}</h2>
+        <div class="mt-6 overflow-x-auto rounded-2xl border border-border">
+          <table class="w-full text-left text-sm">
+            <thead class="bg-surface text-xs text-muted">
+              <tr>{recipe.table.head.map((c) => <th class="px-4 py-3 font-medium">{c}</th>)}</tr>
+            </thead>
+            <tbody class="divide-y divide-border">
+              {recipe.table.rows.map((row) => (
+                <tr>{row.map((c, i) => <td class:list={['px-4 py-3', i === 0 ? 'text-fg' : 'font-mono text-muted']}>{c}</td>)}</tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    )}
+
+    <section>
+      <h2 class="text-2xl font-bold tracking-tight text-fg">3. Use it</h2>
+      <p class="mt-2 text-sm text-muted">
+        An OpenAI-compatible endpoint on <code class="font-mono">http://localhost:8080/v1</code>: any client
+        that speaks that API works unchanged.
+      </p>
+      <div class="mt-6 grid gap-4 lg:grid-cols-2">
+        <CodeBlock code={curl} title="curl" />
+        <CodeBlock code={python} title="python" />
+      </div>
+    </section>
+
+    <section>
+      <h2 class="text-2xl font-bold tracking-tight text-fg">Notes</h2>
+      <ul class="mt-4 list-disc space-y-2 pl-5 text-sm text-muted">
+        {recipe.notes.map((n) => <li>{n}</li>)}
+      </ul>
+      <p class="rich mt-6 text-sm text-muted">
+        Source:{' '}
+        {recipe.sources.map((s, i) => (
+          <>{i > 0 && ', '}<a href={repoFile(s)} target="_blank" rel="noopener noreferrer"><code>{s}</code></a></>
+        ))}
+        {' '}in the repository. <a href={`/api/recipes/${recipe.slug}.json`}>This recipe as JSON</a>.
+      </p>
+    </section>
+  </div>
+</Base>
+
+<script>
+  // Hardware selector: show one panel, keep ?hardware= in the URL so a link
+  // opens the same configuration.
+  const radios = [...document.querySelectorAll<HTMLInputElement>('[data-hw-radio]')]
+  const panels = [...document.querySelectorAll<HTMLElement>('[data-hw-panel]')]
+  function show(id: string) {
+    for (const p of panels) {
+      const on = p.dataset.hwPanel === id
+      p.classList.toggle('invisible', !on)
+      if (on) p.removeAttribute('aria-hidden')
+      else p.setAttribute('aria-hidden', 'true')
+    }
+    for (const r of radios) r.checked = r.value === id
+  }
+  const wanted = new URLSearchParams(location.search).get('hardware')
+  if (wanted && radios.some((r) => r.value === wanted)) show(wanted)
+  for (const r of radios)
+    r.addEventListener('change', () => {
+      show(r.value)
+      const url = new URL(location.href)
+      url.searchParams.set('hardware', r.value)
+      history.replaceState(null, '', url)
+    })
+</script>

@@ -1,0 +1,53 @@
+---
+import Wordmark from './Wordmark.astro'
+import ThemeToggle from './ThemeToggle.astro'
+import MobileNav from './islands/MobileNav.tsx'
+import { LINKS } from '../consts'
+
+const items = [
+  { label: 'Recipes', href: '/recipes', external: false },
+  { label: 'Benchmarks', href: '/benchmarks', external: false },
+  { label: 'How it works', href: '/#how-it-works', external: false },
+  { label: 'Models', href: LINKS.huggingface, external: true },
+]
+const path = Astro.url.pathname
+const isActive = (href: string) => !href.includes('#') && href !== '/' && path.startsWith(href)
+---
+
+<header
+  class="sticky top-0 z-50 border-b border-border/70 bg-ink/80 backdrop-blur supports-[backdrop-filter]:bg-ink/60"
+>
+  <div class="relative mx-auto flex max-w-6xl items-center justify-between px-6 py-3">
+    <Wordmark />
+
+    <nav class="hidden items-center gap-1 md:flex">
+      {
+        items.map((item) => (
+          <a
+            href={item.href}
+            target={item.external ? '_blank' : undefined}
+            rel={item.external ? 'noopener noreferrer' : undefined}
+            aria-current={isActive(item.href) ? 'page' : undefined}
+            class="rounded-lg px-3 py-2 text-sm text-muted transition-colors hover:text-fg aria-[current=page]:text-fg"
+          >
+            {item.label}
+            {item.external ? ' ↗' : ''}
+          </a>
+        ))
+      }
+    </nav>
+
+    <div class="flex items-center gap-2">
+      <ThemeToggle />
+      <a
+        href={LINKS.github}
+        target="_blank"
+        rel="noopener noreferrer"
+        class="hidden items-center justify-center rounded-lg bg-ice px-4 py-2 text-sm font-medium text-ink transition-colors hover:bg-pale md:inline-flex"
+      >
+        GitHub ↗
+      </a>
+      <MobileNav client:load items={items} githubUrl={LINKS.github} />
+    </div>
+  </div>
+</header>

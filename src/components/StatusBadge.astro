@@ -1,0 +1,19 @@
+---
+import { STATUS, type Status } from '../data/recipes'
+interface Props {
+  status: Status
+}
+const { status } = Astro.props
+const tone = {
+  recommended: 'border-ice/50 text-ice',
+  stable: 'border-border text-fg',
+  experimental: 'border-amber/50 text-amber',
+}[status]
+---
+
+<span
+  class={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${tone}`}
+  title={STATUS[status].hint}
+>
+  {STATUS[status].label}
+</span>
