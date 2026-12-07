@@ -11,46 +11,46 @@ import { LINKS } from '../consts'
 const featured = sortedRecipes().slice(0, 3)
 
 const stats = [
-  { value: '190 tok/s', label: 'Qwen4-35B-A3B, one stream, 2× R9700' },
-  { value: '224 tok/s', label: 'Qwen3.8-27B, one stream, 2× R9700' },
-  { value: '~940K', label: 'KV-cache tokens on two 32 GB cards' },
-  { value: '97.8%', label: 'GSM8K at 4-bit MXFP4' },
+  { value: '221.5 tok/s', label: 'Qwen4-35B-A3B decode (T=0, 2× R9700)' },
+  { value: '13.1K tok/s', label: 'Cold prefill at 50K context (3.80s TTFT)' },
+  { value: '2.34M', label: 'KV-cache tokens on 2× 32 GB R9700 (8.94× @ 262K)' },
+  { value: '3.3×', label: 'Faster than stock vLLM qwen4 on the same cards' },
 ]
 
 const features = [
   {
-    title: 'Native MXFP4 on RDNA4',
-    body: '4-bit OCP MXFP4 weights run on a W4A8 FP8-WMMA GEMM written for gfx1201, not an emulation path. NVFP4 checkpoints are requantized to MXFP4 when they load.',
+    title: 'Native MXFP4 & FP8 on RDNA4',
+    body: 'Custom gfx1201 HIP kernels for OCP MXFP4 MoE (5× faster than emulation), W4A8 FP8-WMMA dense GEMMs, and small-M FP8 W8A16 decode (3.5–4.6× faster than stock vLLM FP8).',
   },
   {
     title: 'Speculative decoding',
-    body: 'A DFlash2 drafter proposes up to seven tokens per step and an int2 verify head checks them. Verification keeps the output distribution unchanged.',
+    body: 'An FP8 DFlash2 drafter proposes up to seven tokens per step while exact verification preserves the target distribution — reaching 388 tok/s on math and 265 tok/s on code.',
   },
   {
-    title: 'P2P all-reduce',
-    body: 'Two cards talk over a one-shot PCIe P2P all-reduce instead of NCCL, with fused gated-delta-net and attention kernels for hybrid models.',
+    title: 'P2P all-reduce & hybrid kernels',
+    body: 'Two cards sync over a one-shot PCIe P2P-BAR all-reduce instead of NCCL, paired with fused gfx1201 GatedDeltaNet, HyperConnection, and sparse QSA attention + FP8-WMMA indexer kernels.',
   },
   {
-    title: 'Detected, not configured',
-    body: 'Card count, tensor-parallel size and KV-cache size are detected at start. One card gets its own tuned profile; two cards get the current vLLM.',
+    title: 'Long-context prefix caching',
+    body: 'Calibrated FP8 QSA KV cache and FP16 GDN SSM state pack up to 2.34M tokens (8.94× at 262K) into 2×32 GB VRAM, delivering 0.11–0.14s cached TTFT up to 208K context.',
   },
   {
     title: 'One command to serve',
-    body: 'Download once, then one script starts the server. Everything runs in a container: no host ROCm, no host Python.',
+    body: 'Download once and launch with a single script. Everything runs inside Docker with no host ROCm or Python required; kernels compile once and cache locally.',
   },
   {
-    title: 'Gated changes',
-    body: 'Each kernel change is measured on its own and gated on GSM8K, perplexity or byte-identical output before it ships.',
+    title: 'Verified end to end',
+    body: 'Every release is validated with functional tests (tools, vision, JSON schema, reasoning), prefix-cache correctness, and exact needle retrieval up to 208K tokens.',
   },
 ]
 
 const quick = `git clone https://github.com/kutup-project/kutup-inference
 cd kutup-inference
-hf download kutup-project/Qwen4-35B-A3B-Quark-MXFP4 \\
-  --local-dir ~/models/Qwen4-35B-A3B-Quark-MXFP4
-hf download RadixArk/Qwen4-35B-A3B-Dflash2 \\
-  --local-dir ~/models/Qwen4-35B-A3B-Dflash2
-./qwen4/serve.sh   # serves http://localhost:8080/v1`
+hf download kutup-project/Qwen4-35B-A3B-Quark-MXFP4-FP8Attn \\
+  --local-dir ~/models/Qwen4-35B-A3B-Quark-MXFP4-FP8Attn
+hf download kutup-project/Qwen4-35B-A3B-Dflash2-FP8 \\
+  --local-dir ~/models/Qwen4-35B-A3B-Dflash2-FP8
+./qwen4/serve.sh   # http://localhost:8080/v1 (add KV_MEM=15500000000 CHUNK=4096 for 2.34M KV)`
 ---
 
 <Base>
@@ -73,9 +73,9 @@ hf download RadixArk/Qwen4-35B-A3B-Dflash2 \\
       <div>
         <CodeBlock code={quick} title="quick start" />
         <p class="mt-3 text-xs text-muted">
-          Qwen4-35B-A3B, the recommended recipe. Needs Linux with the amdgpu driver, Docker, the Hugging
-          Face CLI and about 62 GiB for the checkpoint plus the drafter and the image. The first start
-          builds kernels once.
+          Qwen4-35B-A3B (FP8-Attn + DFlash2-FP8), the recommended recipe. Needs Linux with the amdgpu
+          driver, Docker, the Hugging Face CLI, and ~66 GiB for the checkpoint and drafter. The first
+          start compiles gfx1201 kernels once.
         </p>
       </div>
     </div>
@@ -114,11 +114,13 @@ hf download RadixArk/Qwen4-35B-A3B-Dflash2 \\
     </Section>
   </div>
 
-  <Section eyebrow="Models" title="Quantized by Kutup" subtitle="MXFP4 checkpoints made with AMD Quark, published on Hugging Face.">
+  <Section eyebrow="Models" title="Quantized by Kutup" subtitle="MXFP4 and FP8 checkpoints built with AMD Quark, published on Hugging Face.">
     <div class="mx-auto mt-12 grid max-w-4xl gap-4 sm:grid-cols-2">
       {[
-        { id: 'kutup-project/Qwen4-35B-A3B-Quark-MXFP4', body: 'Qwen4-35B-A3B with MXFP4 routed and shared experts; attention, linear attention and MTP kept in BF16.' },
-        { id: 'kutup-project/DaisyRose-27B-Quark-AWQ-MXFP4', body: 'DaisyRose-27B with AWQ calibration to MXFP4; vision tower, MTP head and lm_head kept in BF16.' },
+        { id: 'kutup-project/Qwen4-35B-A3B-Quark-MXFP4-FP8Attn', body: 'Recommended. MXFP4 MoE + Quark per-channel FP8 attention projections (130 GDN/QSA linears) + calibrated FP8 QSA KV scales.' },
+        { id: 'kutup-project/Qwen4-35B-A3B-Dflash2-FP8', body: 'Recommended drafter. Quark per-channel FP8 DFlash2 (K=7) with BF16 conv projections, selector, and KV cache (~534 MiB).' },
+        { id: 'kutup-project/Qwen4-35B-A3B-Quark-MXFP4', body: 'BF16-attention fallback: MXFP4 routed and shared experts with attention, linear attention, and MTP kept in BF16.' },
+        { id: 'kutup-project/DaisyRose-27B-Quark-AWQ-MXFP4', body: 'DaisyRose-27B with AWQ calibration to MXFP4; vision tower, MTP head, and lm_head kept in BF16.' },
       ].map((m) => (
         <a href={`https://huggingface.co/${m.id}`} target="_blank" rel="noopener noreferrer" class="group rounded-2xl border border-border bg-surface p-6 transition-colors hover:border-ice/50">
           <p class="break-all font-mono text-sm text-fg group-hover:text-ice">{m.id} ↗</p>

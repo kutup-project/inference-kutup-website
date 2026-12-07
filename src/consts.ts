@@ -6,7 +6,7 @@ export const SITE = {
   url: 'https://inference.kutup.dev',
   tagline: 'Fast LLM serving on AMD Radeon AI PRO R9700',
   description:
-    'A vLLM fork for AMD RDNA4 (gfx1201): native MXFP4 kernels, speculative decoding and a P2P all-reduce, with tested serving recipes for one or two Radeon AI PRO R9700 cards.',
+    'A vLLM fork for AMD RDNA4 (gfx1201): native MXFP4 and FP8 kernels, DFlash2 speculative decoding, and a P2P all-reduce, with verified serving recipes for one or two Radeon AI PRO R9700 cards.',
 } as const
 
 const REPO = 'https://github.com/kutup-project/kutup-inference'

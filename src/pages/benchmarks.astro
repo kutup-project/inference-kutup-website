@@ -14,8 +14,9 @@ const rows = sortedRecipes().flatMap((r) => r.hardware.map((h) => ({ r, h })))
       <p class="text-sm font-semibold uppercase tracking-widest text-ice">Benchmarks</p>
       <h1 class="mt-3 text-balance text-4xl font-bold tracking-tight text-fg sm:text-5xl">What each recipe measured</h1>
       <p class="rich mt-4 max-w-2xl text-pretty text-lg text-muted">
-        Numbers come from different sittings, power limits and benchmarks; each row says which. Take ratios
-        between rows as approximate. The full history is in <a href={repoFile('PERFORMANCE.md')}><code>PERFORMANCE.md</code></a>.
+        Each row notes the exact benchmark, hardware, and date. Full tuning history is in
+        <a href={repoFile('PERFORMANCE.md')}><code>PERFORMANCE.md</code></a> and
+        <a href={repoFile('qwen4/README.md')}><code>qwen4/README.md</code></a>.
       </p>
     </div>
   </section>

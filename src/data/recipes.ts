@@ -95,7 +95,7 @@ export const recipes: Recipe[] = [
     modality: 'Multimodal',
     status: 'stable',
     summary:
-      "AMD's native 4-bit MXFP4 release of Qwen3.8-27B with a DFlash2 FP8 drafter (7 draft tokens). The path everything else is measured against.",
+      "AMD's native 4-bit MXFP4 release of Qwen3.8-27B with a DFlash2 FP8 drafter (7 draft tokens) on vLLM v0.34.0.",
     servedName: 'Qwen3.8',
     disk: 'about 60 GiB (~40 GiB downloaded; the 19 GiB source checkpoint can be deleted after setup)',
     setup: [
@@ -132,7 +132,7 @@ export const recipes: Recipe[] = [
           { label: 'GSM8K (500q, greedy)', value: '97.8%' },
         ],
         measured:
-          'BetterBench on the 0.9.3 engine, 2026-08-30. The v0.34.0 serve that up.sh starts generates as fast and reads prompts 2-4% slower.',
+          'BetterBench on the 0.9.3 engine, 2026-08-30. The v0.34.0 server started by up.sh matches this decode speed with 2–4% slower prefill.',
       },
       {
         id: '1x-r9700',
@@ -155,7 +155,7 @@ export const recipes: Recipe[] = [
         ],
         measured: 'BetterBench, 2026-09-16, at a 210 W power cap with 65,536 context.',
         notes: [
-          'vLLM v0.34.0 also runs on one card (ONE_CARD=vnext ./up.sh) and is correct, but decodes slower: 93.5 against 102 tok/s for one stream. Until that gap is found, 0.9.3 is the one-card engine.',
+          'vLLM v0.34.0 also runs on one card (ONE_CARD=vnext ./up.sh) and is correct, but decodes slower: 93.5 vs 102 tok/s for one stream. Until that gap is closed, 0.9.3 remains the default single-card engine.',
         ],
       },
     ],
@@ -186,7 +186,7 @@ export const recipes: Recipe[] = [
       {
         title: 'Set up once',
         code: 'MODEL=daisyrose ./setup-mxfp4.sh',
-        note: 'DaisyRose already ships its MTP head in FP8, so setup only takes it over.',
+        note: 'DaisyRose already ships its MTP head in FP8, so setup reuses it directly.',
       },
       {
         title: 'Select the model',
@@ -240,82 +240,92 @@ export const recipes: Recipe[] = [
     slug: 'qwen4-35b-a3b-mxfp4',
     name: 'Qwen4-35B-A3B MXFP4',
     family: 'Qwen',
-    checkpoint: 'kutup-project/Qwen4-35B-A3B-Quark-MXFP4',
-    drafter: 'RadixArk/Qwen4-35B-A3B-Dflash2',
+    checkpoint: 'kutup-project/Qwen4-35B-A3B-Quark-MXFP4-FP8Attn',
+    drafter: 'kutup-project/Qwen4-35B-A3B-Dflash2-FP8',
     params: '35B total, 3B active (MoE)',
-    precision: ['mxfp4', 'bf16 attention'],
+    precision: ['mxfp4', 'fp8 attention', 'fp8 kv', 'fp8 drafter'],
     modality: 'Multimodal',
     status: 'recommended',
     summary:
-      "Kutup's MXFP4 quantization of Qwen4-35B-A3B with a DFlash2 drafter (7 draft tokens), on native gfx1201 MoE, HyperConnection and sparse-attention kernels. 2.8× the single-stream speed of the stock vLLM qwen4 image (MTP-3) on the same cards.",
+      "Kutup's MXFP4 + FP8-attention quantization of Qwen4-35B-A3B with calibrated FP8 QSA KV scales and an FP8 DFlash2 drafter (K=7), running on native gfx1201 MoE, small-M FP8 GEMM, HyperConnection, and sparse-attention kernels. 3.3× faster than the stock vLLM qwen4 image (MTP-3) on the same cards.",
     servedName: 'Qwen4-35B-A3B',
-    disk: 'about 62 GiB for the checkpoint, plus the drafter and the image',
+    disk: 'about 65 GiB for the checkpoint, ~534 MiB for the FP8 drafter, plus the container image',
     setup: [
       { title: 'Clone', code: CLONE },
       {
         title: 'Download the checkpoint and the drafter',
-        code: `hf download kutup-project/Qwen4-35B-A3B-Quark-MXFP4 \\
-  --local-dir ~/models/Qwen4-35B-A3B-Quark-MXFP4
-hf download RadixArk/Qwen4-35B-A3B-Dflash2 \\
-  --local-dir ~/models/Qwen4-35B-A3B-Dflash2`,
-        note: 'About 62 GiB: a ~20 GB MXFP4 MoE backbone, a ~40 GB BF16 per-layer n-gram table and a ~4 GB BF16 MTP head. Needs the Hugging Face CLI on the host.',
+        code: `hf download kutup-project/Qwen4-35B-A3B-Quark-MXFP4-FP8Attn \\
+  --local-dir ~/models/Qwen4-35B-A3B-Quark-MXFP4-FP8Attn
+hf download kutup-project/Qwen4-35B-A3B-Dflash2-FP8 \\
+  --local-dir ~/models/Qwen4-35B-A3B-Dflash2-FP8`,
+        note: 'About 65 GiB total: MXFP4 MoE backbone, Quark per-channel FP8 attention projections (130 GDN+QSA linears), calibrated FP8 QSA KV scales, BF16 per-layer n-gram table, and a 534 MiB FP8 DFlash2 drafter. Needs the Hugging Face CLI on the host.',
       },
     ],
     hardware: [
       {
         id: '2x-r9700',
-        decode: { value: '190.2 tok/s', at: 'one stream, T=0' },
+        prefill: { value: '13,082 tok/s', at: '50K-token cold prompt (3.80s)' },
+        decode: { value: '221.5 tok/s', at: 'one stream, T=0' },
         engine: 'vllm/vllm-openai-rocm:qwen4 (v0.35.0.dev0) with the qwen4/ overlay',
         context: '262,144 tokens',
         concurrency: '8 requests (MAXSEQS)',
         serve: [
           {
-            title: 'Start',
-            code: 'MODELS=~/models ./qwen4/serve.sh',
-            note: 'Kernels are built once per image into ~/.cache/radiance-qwen4/.',
+            title: 'Start (recommended defaults)',
+            code: './qwen4/serve.sh',
+            note: 'Uses ~/models by default (MODELS=/path to override) and FP16 GDN SSM state. Native gfx1201 kernels build once into ~/.cache/radiance-qwen4/.',
           },
-          { title: 'Native MTP-3 instead of DFlash2', code: 'MODELS=~/models DRAFTER=mtp ./qwen4/serve.sh' },
-          { title: 'No speculative decoding', code: 'MODELS=~/models DRAFTER= ./qwen4/serve.sh' },
-          { title: 'Build kernels and check the overlay only', code: 'MODELS=~/models PREPARE_ONLY=1 DETACH=0 ./qwen4/serve.sh' },
+          {
+            title: 'Max KV pool on 2×32 GB R9700 (2.34M tokens / 8.94× @ 262K)',
+            code: 'KV_MEM=15500000000 CHUNK=4096 ./qwen4/serve.sh',
+            note: 'Reserves 14.44 GiB/GPU for KV cache with 1,216-token hybrid blocks, keeping multiple 100K–200K sessions hot in prefix cache.',
+          },
+          { title: 'Native MTP-3 instead of DFlash2', code: 'DRAFTER=mtp ./qwen4/serve.sh' },
+          {
+            title: 'BF16-attention fallback checkpoint',
+            code: 'MODEL=Qwen4-35B-A3B-Quark-MXFP4 DRAFTER=Qwen4-35B-A3B-Dflash2 ./qwen4/serve.sh',
+          },
         ],
         metrics: [
-          { label: 'Generation, one stream (T=0)', value: '190.2 tok/s' },
-          { label: 'Generation, one stream (T=1)', value: '160.9 tok/s' },
-          { label: 'Decode step', value: '~15.7 ms' },
-          { label: 'Mean accepted length (T=0)', value: '3.49' },
-          { label: 'KV pool', value: '1.27M tokens' },
-          { label: 'Stock vLLM qwen4 image, same cards', value: '67.5 tok/s' },
+          { label: 'Generation, one stream (T=0)', value: '221.5 tok/s' },
+          { label: 'Generation, one stream (T=1)', value: '192.1 tok/s' },
+          { label: 'Decode step (50K–208K ctx)', value: '13.8–14.4 ms' },
+          { label: 'Cold prefill (50K / 118K ctx)', value: '13.1K / 12.9K tok/s' },
+          { label: 'Cached TTFT (50K / 208K ctx)', value: '0.11s / 0.14s' },
+          { label: 'KV pool (default / KV_MEM)', value: '1.44M / 2.34M tokens' },
         ],
         measured:
-          '18-prompt speculative-decoding comparison, PCIe Gen5 x8, 2026-12-04. Functional tests (tools, vision, JSON schema, reasoning, thinking off) all pass; prefix-cache correctness 3/3 at 11.8K tokens.',
+          '18-prompt speculative-decoding suite + 50K/118K/208K long-context tests on 2× R9700 (PCIe Gen5 x8), 2026-12-07. Stock vLLM qwen4 image on the same cards: 67.5 tok/s (3.3× slower). Functional tests (tools, vision, JSON schema, reasoning, thinking off) all pass; prefix-cache correctness 3/3 at 11.8K; exact needle retrieval 3/3 at 50K, 118K, and 208K.',
       },
       {
         id: '1x-r9700',
         engine: 'vllm/vllm-openai-rocm:qwen4 (v0.35.0.dev0) with the qwen4/ overlay',
         context: '262,144 tokens',
-        serve: [{ title: 'Start on card 0', code: 'MODELS=~/models GPUS=0 ./qwen4/serve.sh' }],
+        serve: [{ title: 'Start on card 0', code: 'GPUS=0 ./qwen4/serve.sh' }],
         metrics: [],
         notes: ['The launcher supports one card (TP=1); it has not been benchmarked or validated on one card yet.'],
       },
     ],
     table: {
-      caption: 'Speed by task, 2× R9700, DFlash2 K=7',
+      caption: 'Speed by task, 2× R9700, FP8-Attn + DFlash2-FP8 (K=7)',
       head: ['Task', 'T=0 tok/s', 'T=0 accepted', 'T=1 tok/s', 'T=1 accepted'],
       rows: [
-        ['Math', '334.6', '5.90', '282.9', '5.06'],
-        ['Code', '243.1', '3.96', '213.1', '3.65'],
-        ['Agent', '171.4', '2.80', '140.2', '2.40'],
-        ['Chat', '155.6', '2.50', '127.1', '2.14'],
-        ['Turkish', '144.6', '2.30', '127.0', '2.13'],
-        ['Mean', '190.2', '3.49', '160.9', '3.08'],
+        ['Math', '387.6', '5.52', '326.9', '4.88'],
+        ['Code', '264.6', '3.61', '252.5', '3.67'],
+        ['Agent', '204.9', '2.79', '172.4', '2.48'],
+        ['Chat', '183.6', '2.48', '155.9', '2.23'],
+        ['Turkish', '171.4', '2.29', '144.9', '2.06'],
+        ['Mean', '221.5', '3.34', '192.1', '3.06'],
       ],
     },
     notes: [
       'T=1 rows use top_p=0.95 and top_k=20.',
+      'FP16 GDN SSM state is enabled by default (1,216-token hybrid blocks, verified 3/3 on prefix-cache correctness and 50K–208K needle retrieval). Set MAMBA_SSM_DTYPE=float32 to revert to FP32 SSM state.',
+      'KV_MEM=15500000000 CHUNK=4096 reserves 14.44 GiB/GPU for KV cache (2,344,287 tokens, 8.94× concurrency at 262K). Leave KV_MEM unset for automatic memory profiling.',
       'The qwen4 image ships without gfx1201 builds of vLLM’s C++/HIP extensions; the overlay extracts them from vllm/vllm-openai-rocm:nightly once.',
     ],
     sources: ['qwen4/README.md'],
-    updated: '2026-12-04',
+    updated: '2026-12-07',
   },
 ]
 
