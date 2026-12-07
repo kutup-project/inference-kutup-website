@@ -34,16 +34,18 @@ const hw = recipe.hardware.map((h) => h.id)
     <thead>
       <tr class="text-muted">
         <th class="pt-3 text-left font-normal"><span class="sr-only">Hardware</span></th>
-        <th class="pt-3 text-right font-normal">Prefill</th>
-        <th class="pt-3 text-right font-normal">Decode</th>
+        <th class="pt-3 pl-2 text-right font-normal">Prefill</th>
+        <th class="pt-3 pl-2 text-right font-normal">Decode</th>
+        <th class="pt-3 pl-2 text-right font-normal">KV pool</th>
       </tr>
     </thead>
     <tbody>
       {recipe.hardware.map((h) => (
         <tr>
           <th scope="row" class="whitespace-nowrap pt-1 text-left font-normal text-muted">{HARDWARE[h.id].short}</th>
-          <td class:list={['pt-1 text-right font-mono', h.prefill ? 'font-semibold text-fg' : 'text-muted']}>{h.prefill?.value ?? 'Untested'}</td>
-          <td class:list={['pt-1 text-right font-mono', h.decode ? 'font-semibold text-fg' : 'text-muted']}>{h.decode?.value ?? 'Untested'}</td>
+          <td class:list={['whitespace-nowrap pt-1 pl-2 text-right font-mono', h.prefill ? 'font-semibold text-fg' : 'text-muted']}>{h.prefill?.value ?? 'Untested'}</td>
+          <td class:list={['whitespace-nowrap pt-1 pl-2 text-right font-mono', h.decode ? 'font-semibold text-fg' : 'text-muted']}>{h.decode?.value ?? 'Untested'}</td>
+          <td class:list={['whitespace-nowrap pt-1 pl-2 text-right font-mono', h.kvPool ? 'font-semibold text-fg' : 'text-muted']}>{h.kvPool?.value ?? 'Untested'}</td>
         </tr>
       ))}
     </tbody>

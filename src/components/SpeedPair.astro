@@ -13,10 +13,11 @@ const { hw, size = 'lg' } = Astro.props
 const items = [
   { label: 'Prefill', speed: hw.prefill },
   { label: 'Decode', speed: hw.decode },
+  { label: 'KV pool', speed: hw.kvPool },
 ]
 ---
 
-<dl class="grid grid-cols-2 gap-3">
+<dl class="grid grid-cols-2 gap-3 sm:grid-cols-3">
   {
     items.map(({ label, speed }) => (
       <div class:list={[size === 'lg' ? 'rounded-xl border border-border bg-surface p-4' : '']}>

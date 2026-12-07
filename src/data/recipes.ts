@@ -30,6 +30,8 @@ export interface HardwareConfig {
   prefill?: Speed
   /** Generation speed of one stream; absent when not measured on this hardware. */
   decode?: Speed
+  /** Available KV-cache token pool; absent when not measured on this hardware. */
+  kvPool?: Speed
   /** Engine and image this configuration runs. */
   engine: string
   context: string
@@ -116,6 +118,7 @@ export const recipes: Recipe[] = [
         id: '2x-r9700',
         prefill: { value: '4,773 tok/s', at: '~6K-token prompt' },
         decode: { value: '224.3 tok/s', at: 'one stream' },
+        kvPool: { value: '~940K tok', at: '2× 32 GB' },
         engine: 'vLLM v0.34.0 with the repo overlay (vnext/)',
         context: '262,144 tokens',
         concurrency: '4 requests (MAXSEQS)',
@@ -138,6 +141,7 @@ export const recipes: Recipe[] = [
         id: '1x-r9700',
         prefill: { value: '2,720 tok/s', at: '~6K-token prompt' },
         decode: { value: '137.7 tok/s', at: 'one stream' },
+        kvPool: { value: '~200K tok', at: '1× 32 GB' },
         engine: 'Image stilldeadcode/vllm-radiance:0.9.3, single-GPU profile',
         context: '220,000 tokens',
         concurrency: '3 requests',
@@ -198,6 +202,7 @@ export const recipes: Recipe[] = [
         id: '2x-r9700',
         prefill: { value: '5,600 tok/s', at: '8K-token prompt' },
         decode: { value: '171.3 tok/s', at: 'one stream, T=0' },
+        kvPool: { value: '~840K tok', at: '2× 32 GB' },
         engine: 'vLLM v0.34.0 with the repo overlay (vnext/)',
         context: '262,144 tokens',
         concurrency: '4 requests (MAXSEQS)',
@@ -266,6 +271,7 @@ hf download kutup-project/Qwen4-35B-A3B-Dflash2-FP8 \\
         id: '2x-r9700',
         prefill: { value: '13,082 tok/s', at: '50K-token cold prompt (3.80s)' },
         decode: { value: '221.5 tok/s', at: 'one stream, T=0' },
+        kvPool: { value: '2.34M tok', at: 'w/ KV_MEM (1.44M default)' },
         engine: 'vllm/vllm-openai-rocm:qwen4 (v0.35.0.dev0) with the qwen4/ overlay',
         context: '262,144 tokens',
         concurrency: '8 requests (MAXSEQS)',

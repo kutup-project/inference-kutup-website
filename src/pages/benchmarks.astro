@@ -31,7 +31,7 @@ const rows = sortedRecipes().flatMap((r) => r.hardware.map((h) => ({ r, h })))
           </h2>
           <StatusBadge status={r.status} />
         </div>
-        <div class="mt-4 max-w-md"><SpeedPair hw={h} size="sm" /></div>
+        <div class="mt-4 max-w-2xl"><SpeedPair hw={h} size="sm" /></div>
         {h.metrics.length > 0 ? (
           <dl class="mt-4 grid border-t border-border pt-4 grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
             {h.metrics.map((m) => (
