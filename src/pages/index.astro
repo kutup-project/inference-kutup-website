@@ -11,8 +11,8 @@ import { LINKS } from '../consts'
 const featured = sortedRecipes().slice(0, 3)
 
 const stats = [
-  { value: '224 tok/s', label: 'Qwen3.8-27B, one stream, 2× R9700' },
   { value: '190 tok/s', label: 'Qwen4-35B-A3B, one stream, 2× R9700' },
+  { value: '224 tok/s', label: 'Qwen3.8-27B, one stream, 2× R9700' },
   { value: '~940K', label: 'KV-cache tokens on two 32 GB cards' },
   { value: '97.8%', label: 'GSM8K at 4-bit MXFP4' },
 ]
@@ -36,7 +36,7 @@ const features = [
   },
   {
     title: 'One command to serve',
-    body: 'setup-mxfp4.sh once, then up.sh and down.sh. Everything runs in a container: no host ROCm, no host Python.',
+    body: 'Download once, then one script starts the server. Everything runs in a container: no host ROCm, no host Python.',
   },
   {
     title: 'Gated changes',
@@ -46,8 +46,11 @@ const features = [
 
 const quick = `git clone https://github.com/kutup-project/kutup-inference
 cd kutup-inference
-./setup-mxfp4.sh   # once: image, checkpoint, drafter (~40 GiB download)
-./up.sh            # serves http://localhost:8080/v1`
+hf download kutup-project/Qwen4-35B-A3B-Quark-MXFP4 \\
+  --local-dir ~/models/Qwen4-35B-A3B-Quark-MXFP4
+hf download RadixArk/Qwen4-35B-A3B-Dflash2 \\
+  --local-dir ~/models/Qwen4-35B-A3B-Dflash2
+./qwen4/serve.sh   # serves http://localhost:8080/v1`
 ---
 
 <Base>
@@ -70,8 +73,9 @@ cd kutup-inference
       <div>
         <CodeBlock code={quick} title="quick start" />
         <p class="mt-3 text-xs text-muted">
-          Needs Linux with the amdgpu driver, Docker and ~60 GiB of disk. The first start compiles kernels
-          (5-15 minutes).
+          Qwen4-35B-A3B, the recommended recipe. Needs Linux with the amdgpu driver, Docker, the Hugging
+          Face CLI and about 62 GiB for the checkpoint plus the drafter and the image. The first start
+          builds kernels once.
         </p>
       </div>
     </div>

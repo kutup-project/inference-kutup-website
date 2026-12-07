@@ -1,6 +1,7 @@
 ---
 import Base from '../layouts/Base.astro'
 import StatusBadge from '../components/StatusBadge.astro'
+import SpeedPair from '../components/SpeedPair.astro'
 import { sortedRecipes, HARDWARE } from '../data/recipes'
 import { repoFile } from '../consts'
 
@@ -29,8 +30,9 @@ const rows = sortedRecipes().flatMap((r) => r.hardware.map((h) => ({ r, h })))
           </h2>
           <StatusBadge status={r.status} />
         </div>
+        <div class="mt-4 max-w-md"><SpeedPair hw={h} size="sm" /></div>
         {h.metrics.length > 0 ? (
-          <dl class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          <dl class="mt-4 grid border-t border-border pt-4 grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
             {h.metrics.map((m) => (
               <div>
                 <dd class="font-mono text-base font-semibold text-fg">{m.value}</dd>
@@ -39,7 +41,7 @@ const rows = sortedRecipes().flatMap((r) => r.hardware.map((h) => ({ r, h })))
             ))}
           </dl>
         ) : (
-          <p class="mt-4 text-sm text-muted">Not benchmarked on this hardware yet.</p>
+          <p class="mt-4 border-t border-border pt-4 text-sm text-muted">No other measurements on this hardware yet.</p>
         )}
         {h.measured && <p class="mt-4 text-xs text-muted">{h.measured}</p>}
       </article>

@@ -1,0 +1,39 @@
+---
+import type { HardwareConfig } from '../data/recipes'
+
+/**
+ * Prefill and decode for one card count, side by side. A missing value
+ * reads "Untested" rather than leaving a gap, so every row has both.
+ */
+interface Props {
+  hw: HardwareConfig
+  size?: 'sm' | 'lg'
+}
+const { hw, size = 'lg' } = Astro.props
+const items = [
+  { label: 'Prefill', speed: hw.prefill },
+  { label: 'Decode', speed: hw.decode },
+]
+---
+
+<dl class="grid grid-cols-2 gap-3">
+  {
+    items.map(({ label, speed }) => (
+      <div class:list={[size === 'lg' ? 'rounded-xl border border-border bg-surface p-4' : '']}>
+        <dd
+          class:list={[
+            'font-mono font-semibold',
+            size === 'lg' ? 'text-xl' : 'text-base',
+            speed ? 'text-fg' : 'text-muted',
+          ]}
+        >
+          {speed ? speed.value : 'Untested'}
+        </dd>
+        <dt class="mt-1 text-xs text-muted">
+          {label}
+          {speed && <span>, {speed.at}</span>}
+        </dt>
+      </div>
+    ))
+  }
+</dl>

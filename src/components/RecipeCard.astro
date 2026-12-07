@@ -7,7 +7,6 @@ interface Props {
   recipe: Recipe
 }
 const { recipe } = Astro.props
-const headline = recipe.hardware.flatMap((h) => h.metrics.slice(0, 1).map((m) => ({ hw: h.id, m })))[0]
 const hw = recipe.hardware.map((h) => h.id)
 ---
 
@@ -31,19 +30,22 @@ const hw = recipe.hardware.map((h) => h.id)
     <Tag>{recipe.params}</Tag>
     {recipe.precision.map((p) => <Tag>{p}</Tag>)}
   </div>
-  <div class="mt-auto flex items-end justify-between gap-3 border-t border-border pt-4 mt-5">
-    <p class="shrink-0 text-xs text-muted">{hw.map((h) => <span class="block whitespace-nowrap">{HARDWARE[h].short}</span>)}</p>
-    <p class="text-right text-xs text-muted">
-      {
-        headline ? (
-          <>
-            <span class="block font-mono text-base font-semibold text-fg">{headline.m.value}</span>
-            {headline.m.label}, {HARDWARE[headline.hw].short}
-          </>
-        ) : (
-          <span class="block font-mono text-base font-semibold text-fg">&nbsp;</span>
-        )
-      }
-    </p>
-  </div>
+  <table class="mt-auto w-full border-t border-border pt-4 text-xs mt-5">
+    <thead>
+      <tr class="text-muted">
+        <th class="pt-3 text-left font-normal"><span class="sr-only">Hardware</span></th>
+        <th class="pt-3 text-right font-normal">Prefill</th>
+        <th class="pt-3 text-right font-normal">Decode</th>
+      </tr>
+    </thead>
+    <tbody>
+      {recipe.hardware.map((h) => (
+        <tr>
+          <th scope="row" class="whitespace-nowrap pt-1 text-left font-normal text-muted">{HARDWARE[h.id].short}</th>
+          <td class:list={['pt-1 text-right font-mono', h.prefill ? 'font-semibold text-fg' : 'text-muted']}>{h.prefill?.value ?? 'Untested'}</td>
+          <td class:list={['pt-1 text-right font-mono', h.decode ? 'font-semibold text-fg' : 'text-muted']}>{h.decode?.value ?? 'Untested'}</td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
 </a>

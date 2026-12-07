@@ -18,8 +18,18 @@ export interface Step {
   note?: string
 }
 
+/** A headline speed: the value and what it was measured on. */
+export interface Speed {
+  value: string
+  at: string
+}
+
 export interface HardwareConfig {
   id: HardwareId
+  /** Prompt reading speed; absent when not measured on this hardware. */
+  prefill?: Speed
+  /** Generation speed of one stream; absent when not measured on this hardware. */
+  decode?: Speed
   /** Engine and image this configuration runs. */
   engine: string
   context: string
@@ -65,7 +75,7 @@ export const HARDWARE: Record<HardwareId, { label: string; short: string }> = {
 }
 
 export const STATUS: Record<Status, { label: string; hint: string }> = {
-  recommended: { label: 'Recommended', hint: 'The default the scripts set up and the most measured path.' },
+  recommended: { label: 'Recommended', hint: 'Our pick: tested end to end and measured. Start here.' },
   stable: { label: 'Stable', hint: 'Tested and documented; not the default.' },
   experimental: { label: 'Experimental', hint: 'Works and is measured, but new: expect changes.' },
 }
@@ -83,7 +93,7 @@ export const recipes: Recipe[] = [
     params: '27B dense',
     precision: ['mxfp4', 'fp8 drafter'],
     modality: 'Multimodal',
-    status: 'recommended',
+    status: 'stable',
     summary:
       "AMD's native 4-bit MXFP4 release of Qwen3.8-27B with a DFlash2 FP8 drafter (7 draft tokens). The path everything else is measured against.",
     servedName: 'Qwen3.8',
@@ -104,6 +114,8 @@ export const recipes: Recipe[] = [
     hardware: [
       {
         id: '2x-r9700',
+        prefill: { value: '4,773 tok/s', at: '~6K-token prompt' },
+        decode: { value: '224.3 tok/s', at: 'one stream' },
         engine: 'vLLM v0.34.0 with the repo overlay (vnext/)',
         context: '262,144 tokens',
         concurrency: '4 requests (MAXSEQS)',
@@ -124,6 +136,8 @@ export const recipes: Recipe[] = [
       },
       {
         id: '1x-r9700',
+        prefill: { value: '2,720 tok/s', at: '~6K-token prompt' },
+        decode: { value: '137.7 tok/s', at: 'one stream' },
         engine: 'Image stilldeadcode/vllm-radiance:0.9.3, single-GPU profile',
         context: '220,000 tokens',
         concurrency: '3 requests',
@@ -182,6 +196,8 @@ export const recipes: Recipe[] = [
     hardware: [
       {
         id: '2x-r9700',
+        prefill: { value: '5,600 tok/s', at: '8K-token prompt' },
+        decode: { value: '171.3 tok/s', at: 'one stream, T=0' },
         engine: 'vLLM v0.34.0 with the repo overlay (vnext/)',
         context: '262,144 tokens',
         concurrency: '4 requests (MAXSEQS)',
@@ -229,7 +245,7 @@ export const recipes: Recipe[] = [
     params: '35B total, 3B active (MoE)',
     precision: ['mxfp4', 'bf16 attention'],
     modality: 'Multimodal',
-    status: 'experimental',
+    status: 'recommended',
     summary:
       "Kutup's MXFP4 quantization of Qwen4-35B-A3B with a DFlash2 drafter (7 draft tokens), on native gfx1201 MoE, HyperConnection and sparse-attention kernels. 2.8× the single-stream speed of the stock vLLM qwen4 image (MTP-3) on the same cards.",
     servedName: 'Qwen4-35B-A3B',
@@ -248,6 +264,7 @@ hf download RadixArk/Qwen4-35B-A3B-Dflash2 \\
     hardware: [
       {
         id: '2x-r9700',
+        decode: { value: '190.2 tok/s', at: 'one stream, T=0' },
         engine: 'vllm/vllm-openai-rocm:qwen4 (v0.35.0.dev0) with the qwen4/ overlay',
         context: '262,144 tokens',
         concurrency: '8 requests (MAXSEQS)',
@@ -300,108 +317,6 @@ hf download RadixArk/Qwen4-35B-A3B-Dflash2 \\
     sources: ['qwen4/README.md'],
     updated: '2026-12-04',
   },
-  {
-    slug: 'qwen3.8-27b-paroquant',
-    name: 'Qwen3.8-27B ParoQuant',
-    family: 'Qwen',
-    checkpoint: 'z-lab/Qwen3.8-27B-PARO',
-    drafter: 'tcclaviger/Qwen3.8-27B-DFlash2-FP8',
-    params: '27B dense',
-    precision: ['int4 w4a8', 'int5 w5a8', 'mxfp4 w4a8'],
-    modality: 'Multimodal',
-    status: 'stable',
-    summary:
-      'ParoQuant checkpoints (learned rotations + int4, int5 or MXFP4 weights) on hand-written gfx1201 rotation and GEMM kernels. int5 is the high-fidelity option.',
-    servedName: 'Qwen3.8',
-    setup: [
-      { title: 'Clone', code: CLONE },
-      { title: 'Set up once (int4)', code: './setup-paroquant.sh' },
-      { title: 'Or the int5 checkpoint', code: './setup-paroquant.sh --int5' },
-    ],
-    hardware: [
-      {
-        id: '2x-r9700',
-        engine: 'Image stilldeadcode/vllm-radiance:0.9.3 with the ParoQuant quantization plugin',
-        context: '262,144 tokens',
-        concurrency: '8 requests (MAXSEQS)',
-        serve: [
-          { title: 'Serve int4', code: 'MODE=prod SPEC=7 ./paroquant/run_paroquant.sh' },
-          {
-            title: 'Serve int5',
-            code: 'MODEL_DIR=Qwen3.8-27B-PARO-int5 MODE=prod SPEC=7 ./paroquant/run_paroquant.sh',
-            note: 'The launcher reads the bit width and sets the matching activation-quant configuration itself.',
-          },
-        ],
-        metrics: [
-          { label: 'Combined decode (int4)', value: '226 tok/s' },
-          { label: '8 requests at once (int4)', value: '512 tok/s' },
-          { label: 'Decode step (int4)', value: '24.19 ms' },
-          { label: 'GSM8K 500q (int4)', value: '97.4-98.0%' },
-          { label: 'Top-1 agreement with bf16 (int5)', value: '95.21%' },
-          { label: 'KV cache (int5)', value: '760k tokens' },
-        ],
-        measured: '2× R9700, TP=2, fp8 KV, DFlash2-FP8 drafter with 7 draft tokens.',
-      },
-    ],
-    table: {
-      caption: 'Formats against a bf16 reference on the same stack (wikitext)',
-      head: ['', 'int4 PARO', 'PARO-MXFP4', 'int5 W5A8'],
-      rows: [
-        ['Bits per weight', '4.25', '4.25', '5.25'],
-        ['KL top-5 / top-256', '0.0195 / 0.0285', '0.0296 / 0.0419', '0.0070 / 0.0100'],
-        ['Top-1 agreement', '91.5%', '90.3%', '95.21%'],
-        ['GSM8K 500q', '97.4-98.0%', '97.4-97.6%', '97.40%'],
-        ['Prefill 2k / 64k tok/s', '3808 / 3349', '4770 / 4273', '3941 / 3436'],
-        ['KV cache', '854k', '862k', '760k'],
-      ],
-    },
-    notes: [
-      'Pick int5 for fidelity-sensitive work (logprobs, draft acceptance, long agent chains); PARO-MXFP4 for the most prefill speed and KV room.',
-      'Shares the image, the drafter and libr4d with the MXFP4 setup. Both want both cards and port 8080, so only one serves at a time.',
-    ],
-    sources: ['README.md', 'PAROQUANT.md'],
-    updated: '2026-11-23',
-  },
-  {
-    slug: 'fp8-checkpoints',
-    name: 'FP8 checkpoints (Qwen3.8, Qwen3.6, Gemma 4)',
-    family: 'Qwen / Gemma',
-    checkpoint: 'Qwen3.8-27B-FP8',
-    params: '27B-35B',
-    precision: ['fp8'],
-    modality: 'Multimodal',
-    status: 'stable',
-    summary:
-      'Plain vllm serve through docker compose for FP8 checkpoints: Qwen3.8-27B (default), Qwen3.6-27B, Qwen3.6-35B-A3B and Gemma-4-31B-it.',
-    servedName: 'Qwen3.8',
-    setup: [
-      { title: 'Clone', code: CLONE },
-      {
-        title: 'Write .env for this host and fetch the checkpoint',
-        code: './docker-compose-setup.sh --download',
-        note: 'Detects the render and video group ids, the GPUs to serve on and where checkpoints live. --show prints what it would write and changes nothing.',
-      },
-    ],
-    hardware: [
-      {
-        id: '2x-r9700',
-        engine: 'Image stilldeadcode/vllm-radiance:0.9.3, plain vllm serve',
-        context: '200,000 tokens (MAX_MODEL_LEN in .env)',
-        serve: [
-          { title: 'Start', code: 'docker compose up -d\ndocker compose logs -f' },
-          { title: 'Stop', code: 'docker compose down' },
-        ],
-        metrics: [],
-        notes: [
-          'Tested on 2× R9700 (TP=2) with fp8, bf16 or auto KV cache.',
-          'Per-model settings (35B-A3B needs --max-num-batched-tokens >= 2240; Gemma-4-31B’s template and drafter) are in DOCKERHUB.md.',
-        ],
-      },
-    ],
-    notes: ['podman compose takes the same file.', 'Untested: a single GPU, more than two GPUs, other models.'],
-    sources: ['README.md', 'DOCKERHUB.md'],
-    updated: '2026-11-23',
-  },
 ]
 
 export const getRecipe = (slug: string) => recipes.find((r) => r.slug === slug)
@@ -413,13 +328,3 @@ export const sortedRecipes = () => {
     (a, b) => rank[a.status] - rank[b.status] || b.updated.localeCompare(a.updated),
   )
 }
-
-/** In progress, no recipe yet. Shown on the recipes index. */
-export const roadmap = [
-  {
-    name: 'Inkling 2 Mini',
-    detail:
-      'Thinking Machines’ 26.4B-total / 3.4B-active looped MoE. Runs on one R9700 with MXFP4 experts since 2026-11-21; speed tuning and serving integration are open.',
-    source: 'docs/inkling2-port.md',
-  },
-]
