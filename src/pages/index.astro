@@ -46,11 +46,11 @@ const features = [
 
 const quick = `git clone https://github.com/kutup-project/kutup-inference
 cd kutup-inference
-hf download kutup-project/Qwen4-35B-A3B-Quark-MXFP4-FP8Attn \\
-  --local-dir ~/models/Qwen4-35B-A3B-Quark-MXFP4-FP8Attn
+hf download kutup-project/Qwen4-35B-A3B-Quark-MXFP4-FP8Attn-FP8PLE \\
+  --local-dir ~/models/Qwen4-35B-A3B-Quark-MXFP4-FP8Attn-FP8PLE
 hf download kutup-project/Qwen4-35B-A3B-Dflash2-FP8 \\
   --local-dir ~/models/Qwen4-35B-A3B-Dflash2-FP8
-./qwen4/serve.sh   # http://localhost:8080/v1 (add KV_MEM=15500000000 CHUNK=4096 for 2.34M KV)`
+./qwen4/serve.sh   # 2× R9700 (or ./qwen4/serve-tp1.sh for 1× R9700)`
 ---
 
 <Base>
@@ -73,9 +73,9 @@ hf download kutup-project/Qwen4-35B-A3B-Dflash2-FP8 \\
       <div>
         <CodeBlock code={quick} title="quick start" />
         <p class="mt-3 text-xs text-muted">
-          Qwen4-35B-A3B (FP8-Attn + DFlash2-FP8), the recommended recipe. Needs Linux with the amdgpu
-          driver, Docker, the Hugging Face CLI, and ~66 GiB for the checkpoint and drafter. The first
-          start compiles gfx1201 kernels once.
+          Qwen4-35B-A3B (FP8-Attn + FP8-PLE + DFlash2-FP8), the recommended recipe. Needs Linux with
+          the amdgpu driver, Docker, the Hugging Face CLI, and ~45 GB for the checkpoint and drafter
+          (~19 GiB host RAM on 1× R9700). The first start compiles gfx1201 kernels once.
         </p>
       </div>
     </div>
@@ -117,9 +117,9 @@ hf download kutup-project/Qwen4-35B-A3B-Dflash2-FP8 \\
   <Section eyebrow="Models" title="Quantized by Kutup" subtitle="MXFP4 and FP8 checkpoints built with AMD Quark, published on Hugging Face.">
     <div class="mx-auto mt-12 grid max-w-4xl gap-4 sm:grid-cols-2">
       {[
-        { id: 'kutup-project/Qwen4-35B-A3B-Quark-MXFP4-FP8Attn', body: 'Recommended. MXFP4 MoE + Quark per-channel FP8 attention projections (130 GDN/QSA linears) + calibrated FP8 QSA KV scales.' },
-        { id: 'kutup-project/Qwen4-35B-A3B-Dflash2-FP8', body: 'Recommended drafter. Quark per-channel FP8 DFlash2 (K=7) with BF16 conv projections, selector, and KV cache (~534 MiB).' },
-        { id: 'kutup-project/Qwen4-35B-A3B-Quark-MXFP4', body: 'BF16-attention fallback: MXFP4 routed and shared experts with attention, linear attention, and MTP kept in BF16.' },
+        { id: 'kutup-project/Qwen4-35B-A3B-Quark-MXFP4-FP8Attn-FP8PLE', body: 'Recommended (~44.4 GB). MXFP4 MoE + Quark FP8 attention (130 GDN/QSA linears) + calibrated FP8 QSA KV scales + native FP8 PLE (~19 GiB pinned RAM).' },
+        { id: 'kutup-project/Qwen4-35B-A3B-Dflash2-FP8', body: 'Recommended drafter (~534 MB). Quark per-channel FP8 DFlash2 (K=7) with BF16 conv projections, selector, and KV cache.' },
+        { id: 'kutup-project/Qwen4-35B-A3B-Quark-MXFP4-FP8Attn', body: 'BF16-PLE variant (~65 GB): MXFP4 MoE + FP8 attention + calibrated FP8 KV scales with BF16 PLE n-gram table.' },
         { id: 'kutup-project/DaisyRose-27B-Quark-AWQ-MXFP4', body: 'DaisyRose-27B with AWQ calibration to MXFP4; vision tower, MTP head, and lm_head kept in BF16.' },
       ].map((m) => (
         <a href={`https://huggingface.co/${m.id}`} target="_blank" rel="noopener noreferrer" class="group rounded-2xl border border-border bg-surface p-6 transition-colors hover:border-ice/50">

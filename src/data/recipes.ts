@@ -245,25 +245,25 @@ export const recipes: Recipe[] = [
     slug: 'qwen4-35b-a3b-mxfp4',
     name: 'Qwen4-35B-A3B MXFP4',
     family: 'Qwen',
-    checkpoint: 'kutup-project/Qwen4-35B-A3B-Quark-MXFP4-FP8Attn',
+    checkpoint: 'kutup-project/Qwen4-35B-A3B-Quark-MXFP4-FP8Attn-FP8PLE',
     drafter: 'kutup-project/Qwen4-35B-A3B-Dflash2-FP8',
     params: '35B total, 3B active (MoE)',
-    precision: ['mxfp4', 'fp8 attention', 'fp8 kv', 'fp8 drafter'],
+    precision: ['mxfp4', 'fp8 attention', 'fp8 kv', 'fp8 ple', 'fp8 drafter'],
     modality: 'Multimodal',
     status: 'recommended',
     summary:
-      "Kutup's MXFP4 + FP8-attention quantization of Qwen4-35B-A3B with calibrated FP8 QSA KV scales and an FP8 DFlash2 drafter (K=7), running on native gfx1201 MoE, small-M FP8 GEMM, HyperConnection, and sparse-attention kernels. 3.3× faster than the stock vLLM qwen4 image (MTP-3) on the same cards.",
+      "Kutup's compact 44.4 GB MXFP4 + FP8-attention + FP8-PLE quantization of Qwen4-35B-A3B with calibrated FP8 QSA KV scales and an FP8 DFlash2 drafter (K=7), on native gfx1201 kernels. 3.3× faster than stock vLLM qwen4 on 2× R9700 and fits on 1× R9700 with ≤34 GB host RAM.",
     servedName: 'Qwen4-35B-A3B',
-    disk: 'about 65 GiB for the checkpoint, ~534 MiB for the FP8 drafter, plus the container image',
+    disk: 'about 44.4 GB for the checkpoint (~19 GiB pinned host RAM per worker), ~534 MB for the FP8 drafter, plus the container image',
     setup: [
       { title: 'Clone', code: CLONE },
       {
         title: 'Download the checkpoint and the drafter',
-        code: `hf download kutup-project/Qwen4-35B-A3B-Quark-MXFP4-FP8Attn \\
-  --local-dir ~/models/Qwen4-35B-A3B-Quark-MXFP4-FP8Attn
+        code: `hf download kutup-project/Qwen4-35B-A3B-Quark-MXFP4-FP8Attn-FP8PLE \\
+  --local-dir ~/models/Qwen4-35B-A3B-Quark-MXFP4-FP8Attn-FP8PLE
 hf download kutup-project/Qwen4-35B-A3B-Dflash2-FP8 \\
   --local-dir ~/models/Qwen4-35B-A3B-Dflash2-FP8`,
-        note: 'About 65 GiB total: MXFP4 MoE backbone, Quark per-channel FP8 attention projections (130 GDN+QSA linears), calibrated FP8 QSA KV scales, BF16 per-layer n-gram table, and a 534 MiB FP8 DFlash2 drafter. Needs the Hugging Face CLI on the host.',
+        note: 'About 45 GB total (down from 65 GB via native FP8 PLE): MXFP4 MoE backbone, Quark per-channel FP8 attention projections (130 GDN+QSA linears), calibrated FP8 QSA KV scales, FP8 per-layer n-gram table (~19 GiB pinned RAM), and a 534 MB FP8 DFlash2 drafter. Needs the Hugging Face CLI on the host.',
       },
     ],
     hardware: [
@@ -305,11 +305,29 @@ hf download kutup-project/Qwen4-35B-A3B-Dflash2-FP8 \\
       },
       {
         id: '1x-r9700',
-        engine: 'vllm/vllm-openai-rocm:qwen4 (v0.35.0.dev0) with the qwen4/ overlay',
-        context: '262,144 tokens',
-        serve: [{ title: 'Start on card 0', code: 'GPUS=0 ./qwen4/serve.sh' }],
-        metrics: [],
-        notes: ['The launcher supports one card (TP=1); it has not been benchmarked or validated on one card yet.'],
+        decode: { value: '142.3 tok/s', at: 'one stream, T=0' },
+        kvPool: { value: '216K tok', at: '3.1 GiB KV, 200K ctx' },
+        engine: 'vllm/vllm-openai-rocm:qwen4 (v0.35.0.dev0) with qwen4/serve-tp1.sh',
+        context: '204,800 tokens',
+        concurrency: '1 request (MAXSEQS)',
+        serve: [
+          {
+            title: 'Start on 1× R9700 (200K ctx, images on, ≤34 GB RAM)',
+            code: 'WAIT=1 ./qwen4/serve-tp1.sh',
+            note: 'Uses FP8 PLE (~19 GiB pinned RAM), 3.1 GiB KV (215,578 tokens), VIDEO=0, and IMG_MAX_PIXELS=4194304.',
+          },
+          { title: 'Text-only (drop vision tower)', code: 'TEXT_ONLY=1 WAIT=1 ./qwen4/serve-tp1.sh' },
+        ],
+        metrics: [
+          { label: 'Generation, one stream (T=0)', value: '142.3 tok/s' },
+          { label: 'Generation, one stream (T=1)', value: '128.7 tok/s' },
+          { label: 'Mean accepted length (T=0 / T=1)', value: '3.46 / 3.17' },
+          { label: 'Math / Code (T=0)', value: '270.4 / 174.7 tok/s' },
+          { label: 'KV pool (3.1 GiB)', value: '215,578 tokens' },
+          { label: 'Pinned host RAM', value: '~19 GiB' },
+        ],
+        measured:
+          '18-prompt speculative-decoding suite on 1× R9700 (TP=1, FP8 PLE, 200K context, images enabled), 2026-12-07. Weights: 23.27 GiB VRAM + 3.1 GiB KV + 0.67 GiB HIP graphs; runs comfortably under a 34 GB Docker RAM cap.',
       },
     ],
     table: {
