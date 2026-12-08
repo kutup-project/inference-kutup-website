@@ -29,6 +29,11 @@ print(reply.choices[0].message.content)`
 const curl = `curl http://localhost:8080/v1/chat/completions \\
   -H 'Content-Type: application/json' \\
   -d '{"model":"${recipe.servedName}","messages":[{"role":"user","content":"Hello!"}]}'`
+const anthropic = `curl http://localhost:8080/v1/messages \\
+  -H 'Content-Type: application/json' \\
+  -H 'anthropic-version: 2023-06-01' \\
+  -d '{"model":"${recipe.servedName}","max_tokens":256,"messages":[{"role":"user","content":"Hello!"}]}'`
+const hasAnthropic = recipe.hardware.some((h) => h.engine.includes('v0.35'))
 
 const facts = [
   ['Checkpoint', recipe.checkpoint],
@@ -174,12 +179,14 @@ const facts = [
     <section>
       <h2 class="text-2xl font-bold tracking-tight text-fg">3. Use it</h2>
       <p class="mt-2 text-sm text-muted">
-        An OpenAI-compatible endpoint on <code class="font-mono">http://localhost:8080/v1</code>: any client
-        that speaks that API works unchanged.
+        OpenAI-compatible on <code class="font-mono">http://localhost:8080/v1</code>{hasAnthropic && (
+          <> and Anthropic Messages API on <code class="font-mono">/v1/messages</code> (<code class="font-mono">/v1/messages/count_tokens</code>, works with Anthropic SDK &amp; Claude Code)</>
+        )}.
       </p>
       <div class="mt-6 grid gap-4 lg:grid-cols-2">
-        <CodeBlock code={curl} title="curl" />
-        <CodeBlock code={python} title="python" />
+        <CodeBlock code={curl} title="curl (OpenAI)" />
+        <CodeBlock code={python} title="python (OpenAI)" />
+        {hasAnthropic && <CodeBlock code={anthropic} title="curl (Anthropic /v1/messages)" />}
       </div>
     </section>
 
