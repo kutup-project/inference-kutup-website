@@ -352,6 +352,89 @@ hf download kutup-project/Qwen4-35B-A3B-Dflash2-FP8 \\
     sources: ['qwen4/README.md'],
     updated: '2026-12-07',
   },
+  {
+    slug: 'medgemma-27b-it-mxfp4',
+    name: 'MedGemma-27B-IT MXFP4',
+    family: 'Gemma',
+    checkpoint: 'kutup-project/medgemma-27b-it-Quark-AWQ-MXFP4',
+    params: '27B dense (Gemma 3)',
+    precision: ['mxfp4', 'bf16 vision', 'bf16 kv'],
+    modality: 'Multimodal',
+    status: 'stable',
+    summary:
+      "Kutup's AMD Quark AWQ-MXFP4 quantization of Google's MedGemma-27B-IT (52 GB → 17.3 GB) with MLP-only AWQ smoothing for Gemma 3 QK-norm and exact BF16 vision tower. Runs 248/248 linear layers on native gfx1201 MXFP4 kernels — 10× faster than stock vLLM on 2× R9700.",
+    servedName: 'medgemma-27b-it',
+    disk: 'about 17.3 GB for the checkpoint, plus the container image',
+    setup: [
+      { title: 'Clone', code: CLONE },
+      {
+        title: 'Download the checkpoint',
+        code: `hf download kutup-project/medgemma-27b-it-Quark-AWQ-MXFP4 \\
+  --local-dir ~/models/medgemma-27b-it-Quark-AWQ-MXFP4`,
+        note: '17.3 GB total (434 OCP MXFP4 language linears across 62 Gemma 3 layers; SigLIP vision tower, multimodal projector, and lm_head preserved in BF16). Governed by Google’s Health AI Developer Foundations Terms of Use.',
+      },
+    ],
+    hardware: [
+      {
+        id: '2x-r9700',
+        prefill: { value: '2,944 tok/s', at: '8.2K-token cold prompt (2.78s)' },
+        decode: { value: '36.7 tok/s', at: 'one stream, T=0 (no specdec)' },
+        kvPool: { value: '233K tok', at: '16.7 GiB/GPU, BF16 KV' },
+        engine: 'vllm/vllm-openai-rocm:qwen4 (v0.35.0.dev0) with medgemma/serve.sh',
+        context: '131,072 tokens',
+        concurrency: '8 requests (MAXSEQS)',
+        serve: [
+          {
+            title: 'Start (2× R9700, 128K context)',
+            code: './medgemma/serve.sh',
+            note: 'Uses ~/models by default (MODELS=/path to override), native radiance_mxfp4_fp8.so (248/248 linears), and r4d.so P2P-BAR all-reduce.',
+          },
+        ],
+        metrics: [
+          { label: 'Generation, one stream (T=0)', value: '36.7 tok/s' },
+          { label: '8 concurrent streams (total / per stream)', value: '275.6 / 34.5 tok/s' },
+          { label: 'Cold prefill (8.2K ctx)', value: '2,944 tok/s' },
+          { label: 'Cached TTFT (8.2K ctx)', value: '0.07s' },
+          { label: 'KV pool (BF16 KV)', value: '232,700 tokens' },
+          { label: 'Weights per GPU', value: '8.53 GiB' },
+        ],
+        measured:
+          'Clinical reasoning decode, image input (PASS), 8.2K cold/cached prefill, and 8-way concurrency on 2× R9700 (TP=2, BF16 KV cache, full 128K context), 2026-12-08. Stock vLLM eager emulation on 1× R9700: 3.66 tok/s (10× slower).',
+      },
+      {
+        id: '1x-r9700',
+        prefill: { value: '2,226 tok/s', at: '8.2K-token cold prompt (3.68s)' },
+        decode: { value: '17.4 tok/s', at: 'one stream, T=0 (no specdec)' },
+        kvPool: { value: '43.7K tok', at: '9.86 GiB, BF16 KV' },
+        engine: 'vllm/vllm-openai-rocm:qwen4 (v0.35.0.dev0) with medgemma/serve.sh',
+        context: '32,768 tokens',
+        concurrency: '4 requests (MAXSEQS)',
+        serve: [
+          {
+            title: 'Start on card 0 (1× R9700, 32K context)',
+            code: 'GPUS=0 ./medgemma/serve.sh',
+          },
+        ],
+        metrics: [
+          { label: 'Generation, one stream (T=0)', value: '17.4 tok/s' },
+          { label: 'Cold prefill (8.2K ctx)', value: '2,226 tok/s' },
+          { label: 'Cached TTFT (8.2K ctx)', value: '0.13s' },
+          { label: 'Image input TTFT', value: '345 ms (PASS)' },
+          { label: 'KV pool (BF16 KV)', value: '43,722 tokens' },
+          { label: 'VRAM weights', value: '16.67 GiB' },
+        ],
+        measured:
+          'Clinical reasoning decode (4.75× vs stock vLLM 3.66 tok/s), image input (PASS), and 8.2K cold/cached prefill on 1× R9700 (TP=1, BF16 KV cache), 2026-12-08.',
+      },
+    ],
+    notes: [
+      'Uses exact BF16 KV cache (--kv-cache-dtype auto) to preserve clinical accuracy on Gemma 3’s large activation magnitudes.',
+      'Dense 27B model without speculative decoding: 8 concurrent streams sustain 34.5 tok/s each (275.6 tok/s aggregate, 95 ms mean TTFT) on 2× R9700.',
+      'Not intended for direct clinical diagnosis or patient care without independent clinical validation.',
+    ],
+    sources: ['medgemma/README.md'],
+    updated: '2026-12-08',
+  },
 ]
 
 export const getRecipe = (slug: string) => recipes.find((r) => r.slug === slug)
