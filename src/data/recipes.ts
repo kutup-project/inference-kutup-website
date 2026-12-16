@@ -391,7 +391,7 @@ hf download kutup-project/Qwen4-35B-A3B-Dflash2-FP8 \\
         prefill: { value: '2,944 tok/s', at: '8.2K-token cold prompt (2.78s)' },
         decode: { value: '36.7 tok/s', at: 'one stream, T=0 (no specdec)' },
         kvPool: { value: '233K tok', at: '16.7 GiB/GPU, BF16 KV' },
-        engine: 'vllm/vllm-openai-rocm:qwen4 (v0.35.0.dev0) with medgemma/serve.sh',
+        engine: 'vllm/vllm-openai-rocm:v0.35.0 with medgemma/serve.sh',
         context: '131,072 tokens',
         concurrency: '8 requests (MAXSEQS)',
         serve: [
@@ -417,7 +417,7 @@ hf download kutup-project/Qwen4-35B-A3B-Dflash2-FP8 \\
         prefill: { value: '2,226 tok/s', at: '8.2K-token cold prompt (3.68s)' },
         decode: { value: '17.4 tok/s', at: 'one stream, T=0 (no specdec)' },
         kvPool: { value: '43.7K tok', at: '9.86 GiB, BF16 KV' },
-        engine: 'vllm/vllm-openai-rocm:qwen4 (v0.35.0.dev0) with medgemma/serve.sh',
+        engine: 'vllm/vllm-openai-rocm:v0.35.0 with medgemma/serve.sh',
         context: '32,768 tokens',
         concurrency: '4 requests (MAXSEQS)',
         serve: [
