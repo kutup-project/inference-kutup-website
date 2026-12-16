@@ -272,19 +272,28 @@ hf download kutup-project/Qwen4-35B-A3B-Dflash2-FP8 \\
         prefill: { value: '13,082 tok/s', at: '50K-token cold prompt (3.80s)' },
         decode: { value: '221.5 tok/s', at: 'one stream, T=0' },
         kvPool: { value: '2.34M tok', at: 'w/ KV_MEM (1.44M default)' },
-        engine: 'vllm/vllm-openai-rocm:qwen4 (v0.35.0.dev0) with the qwen4/ overlay',
-        context: '262,144 tokens',
+        engine: 'vllm/vllm-openai-rocm:v0.35.0 with the qwen4/ overlay',
+        context: '1,048,576 tokens (auto)',
         concurrency: '8 requests (MAXSEQS)',
         serve: [
           {
             title: 'Start (recommended defaults)',
             code: './qwen4/serve.sh',
-            note: 'Uses ~/models by default (MODELS=/path to override) and FP16 GDN SSM state. Native gfx1201 kernels build once into ~/.cache/radiance-qwen4/.',
+            note: 'Uses ~/models by default (MODELS=/path to override), auto full 1M context, 64 GiB DDR5 L2 KV offload (KV_OFFLOAD_GB=64), and FP16 GDN SSM state. Native gfx1201 kernels build once into ~/.cache/radiance-qwen4/.',
           },
           {
             title: 'Max KV pool on 2×32 GB R9700 (2.34M tokens / 8.94× @ 262K)',
             code: 'KV_MEM=15500000000 CHUNK=4096 ./qwen4/serve.sh',
             note: 'Reserves 14.44 GiB/GPU for KV cache with 1,216-token hybrid blocks, keeping multiple 100K–200K sessions hot in prefix cache.',
+          },
+          {
+            title: 'Exact BF16 PLE variant (≥128 GB RAM hosts, zero n-gram quant loss)',
+            code: 'MODEL=Qwen4-35B-A3B-Quark-MXFP4-FP8Attn-BF16PLE ./qwen4/serve.sh',
+            note: 'Same ~23.9 GB VRAM footprint and FP8 attention speed as FP8PLE, keeping the 128 CPU-offloaded PLE shards in exact BF16 (64.9 GB).',
+          },
+          {
+            title: 'Abliterated variant (OrcaRouter base, BF16 PLE or FP8 PLE)',
+            code: 'MODEL=Qwen4-35B-A3B-abliterated-Quark-MXFP4-FP8Attn-BF16PLE ./qwen4/serve.sh',
           },
           { title: 'Native MTP-3 instead of DFlash2', code: 'DRAFTER=mtp ./qwen4/serve.sh' },
           {
@@ -308,7 +317,7 @@ hf download kutup-project/Qwen4-35B-A3B-Dflash2-FP8 \\
         prefill: { value: '8,484 tok/s', at: '34K-token cold prompt (4.06s)' },
         decode: { value: '177.7 tok/s', at: 'one stream, T=0' },
         kvPool: { value: '249K tok', at: '3.1 GiB KV, 200K ctx' },
-        engine: 'vllm/vllm-openai-rocm:qwen4 (v0.35.0.dev0) with qwen4/serve-tp1.sh',
+        engine: 'vllm/vllm-openai-rocm:v0.35.0 with qwen4/serve-tp1.sh',
         context: '204,800 tokens',
         concurrency: '1 request (MAXSEQS)',
         serve: [
@@ -347,10 +356,12 @@ hf download kutup-project/Qwen4-35B-A3B-Dflash2-FP8 \\
       'T=1 rows use top_p=0.95 and top_k=20.',
       'FP16 GDN SSM state is enabled by default (1,216-token hybrid blocks, verified 3/3 on prefix-cache correctness and 50K–208K needle retrieval). Set MAMBA_SSM_DTYPE=float32 to revert to FP32 SSM state.',
       'KV_MEM=15500000000 CHUNK=4096 reserves 14.44 GiB/GPU for KV cache (2,344,287 tokens, 8.94× concurrency at 262K). Leave KV_MEM unset for automatic memory profiling.',
-      'The qwen4 image ships without gfx1201 builds of vLLM’s C++/HIP extensions; the overlay extracts them from vllm/vllm-openai-rocm:nightly once.',
+      'vllm/vllm-openai-rocm:v0.35.0 ships native gfx1201 builds of vLLM’s C++/HIP extensions (_C*.so), so no separate nightly extraction is required.',
+      'KV_OFFLOAD_GB=64 enables 64 GiB native DDR5 L2 KV cache offloading by default on serve.sh (set KV_OFFLOAD_GB=0 to disable).',
+      'Also published: kutup-project/Qwen4-35B-A3B-Quark-MXFP4-FP8Attn-BF16PLE (64.9 GB, exact BF16 PLE for ≥128 GB RAM hosts) and the abliterated OrcaRouter Quark family (Quark-MXFP4, FP8Attn-BF16PLE, FP8Attn-FP8PLE).',
     ],
     sources: ['qwen4/README.md'],
-    updated: '2026-12-07',
+    updated: '2026-12-16',
   },
   {
     slug: 'medgemma-27b-it-mxfp4',

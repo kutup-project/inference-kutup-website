@@ -117,7 +117,10 @@ hf download kutup-project/Qwen4-35B-A3B-Dflash2-FP8 \\
   <Section eyebrow="Models" title="Quantized by Kutup" subtitle="MXFP4 and FP8 checkpoints built with AMD Quark, published on Hugging Face.">
     <div class="mx-auto mt-12 grid max-w-4xl gap-4 sm:grid-cols-2">
       {[
-        { id: 'kutup-project/Qwen4-35B-A3B-Quark-MXFP4-FP8Attn-FP8PLE', body: 'Recommended (~44.4 GB). MXFP4 MoE + Quark FP8 attention (130 GDN/QSA linears) + calibrated FP8 QSA KV scales + native FP8 PLE (~19 GiB pinned RAM).' },
+        { id: 'kutup-project/Qwen4-35B-A3B-Quark-MXFP4-FP8Attn-FP8PLE', body: 'Recommended compact (~44.4 GB). MXFP4 MoE + Quark FP8 attention (130 GDN/QSA linears) + calibrated FP8 QSA KV scales + native FP8 PLE (~19 GiB pinned RAM).' },
+        { id: 'kutup-project/Qwen4-35B-A3B-Quark-MXFP4-FP8Attn-BF16PLE', body: 'Max fidelity (~64.9 GB). Same ~23.9 GB VRAM and FP8 attention speed, keeping the 128 CPU-offloaded PLE n-gram shards in exact BF16 (≥128 GB RAM hosts).' },
+        { id: 'kutup-project/Qwen4-35B-A3B-abliterated-Quark-MXFP4-FP8Attn-BF16PLE', body: 'Abliterated (~64.9 GB, OrcaRouter base). MXFP4 MoE + FP8 attention + calibrated QSA KV + exact BF16 PLE.' },
+        { id: 'kutup-project/Qwen4-35B-A3B-abliterated-Quark-MXFP4-FP8Attn-FP8PLE', body: 'Abliterated compact (~44.4 GB, OrcaRouter base). MXFP4 MoE + FP8 attention + calibrated QSA KV + native FP8 PLE.' },
         { id: 'kutup-project/Qwen4-35B-A3B-Dflash2-FP8', body: 'Recommended drafter (~534 MB). Quark per-channel FP8 DFlash2 (K=7) with BF16 conv projections, selector, and KV cache.' },
         { id: 'kutup-project/Qwen4-35B-A3B-Quark-MXFP4', body: 'Stock-vLLM fallback (~65 GB): MXFP4 MoE with BF16 attention and BF16 PLE n-gram table.' },
         { id: 'kutup-project/medgemma-27b-it-Quark-AWQ-MXFP4', body: 'MedGemma-27B-IT (~17.3 GB) with MLP-only AWQ-MXFP4; SigLIP vision tower, projector, and lm_head kept in BF16.' },
