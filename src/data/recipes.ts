@@ -374,7 +374,7 @@ hf download kutup-project/Qwen4-35B-A3B-Dflash2-FP8 \\
     modality: 'Multimodal',
     status: 'stable',
     summary:
-      "Kutup's AMD Quark AWQ-MXFP4 quantization of Meta's Muse-Glimmer-1.5-30B (59.6 GB → 21.7 GiB, Apache 2.0) paired with our MXFP4 DFlash-2 K=7 drafter and Radiance's lossless 2-bit Draft/Verify LM head. Runs 281/281 target + drafter linear layers on native gfx1201 MXFP4 kernels with 1.39M pure-VRAM BF16 KV tokens (full 1M context), 114.1 tok/s single-stream decode, and 407.5 tok/s 8-way concurrent on 2× R9700.",
+      "Kutup's AMD Quark AWQ-MXFP4 quantization of Meta's Muse-Glimmer-1.5-30B (59.6 GB → 21.7 GiB, Apache 2.0) paired with our MXFP4 DFlash-2 K=7 drafter, fused 52-layer SiluMulQuant, and Radiance's lossless 2-bit Draft/Verify LM head. Runs 281/281 target + drafter linear layers on native gfx1201 MXFP4 kernels with 115.0 tok/s decode, 407.7 tok/s 8-way concurrent, and 2,936 tok/s cold prefill on 2× R9700 — plus 44.0 tok/s with 156K KV on a single R9700 via host-RAM embeddings.",
     servedName: 'Muse-Glimmer-1.5-30B',
     disk: 'about 22 GB for the target + 1.7 GB for the MXFP4 DFlash-2 drafter, plus the container image',
     setup: [
@@ -391,8 +391,8 @@ hf download kutup-project/Muse-Glimmer-1.5-30B-assistant-MXFP4 \\
     hardware: [
       {
         id: '2x-r9700',
-        prefill: { value: '1,474 tok/s', at: '7.3K–8.5K cold prompt' },
-        decode: { value: '114.1 tok/s', at: 'one stream, T=0 (DFlash-2 MXFP4 K=7 + int2 head)' },
+        prefill: { value: '2,936 tok/s', at: '7.3K cold prompt (2.49s, WHT6 AR)' },
+        decode: { value: '115.0 tok/s', at: 'one stream, T=0 (DFlash-2 MXFP4 K=7 + int2 head)' },
         kvPool: { value: '1.39M tok', at: '10.32 GiB/GPU, BF16 KV (1.33× @ 1M)' },
         engine: 'vllm/vllm-openai-rocm:v0.35.0 with muse-glimmer/serve.sh',
         context: '1,048,576 tokens (full 1M)',
@@ -401,44 +401,45 @@ hf download kutup-project/Muse-Glimmer-1.5-30B-assistant-MXFP4 \\
           {
             title: 'Start (2× R9700, full 1M context + DFlash-2 MXFP4 K=7)',
             code: './muse-glimmer/serve.sh',
-            note: 'Runs 281/281 MXFP4 linears on native radiance_mxfp4_fp8.so, 2-bit Draft/Verify LM head (exact top-80 rerank), dynamic speculative width, and r4d.so 6-bit quantized P2P-BAR all-reduce. Set DRAFTER=Muse-Glimmer-1.5-30B-assistant-FP8 for the FP8 drafter (112.8 tok/s).',
+            note: 'Runs 281/281 MXFP4 linears on native radiance_mxfp4_fp8.so, 52 fused SiluMulQuant MLPs, 2-bit Draft/Verify LM head (exact top-128 rerank), dynamic speculative width, and r4d.so 6-bit quantized P2P-BAR all-reduce (112 MB threshold).',
           },
         ],
         metrics: [
-          { label: 'Generation, one stream (T=0, DFlash-2 MXFP4 K=7)', value: '114.1 tok/s' },
-          { label: '8 concurrent streams (total / per stream)', value: '407.5 / 50.9 tok/s' },
-          { label: 'Cold prefill (7.3K–8.5K ctx)', value: '1,474 tok/s' },
+          { label: 'Generation, one stream (T=0, DFlash-2 MXFP4 K=7)', value: '115.0 tok/s' },
+          { label: '8 concurrent streams (total / per stream)', value: '407.7 / 51.0 tok/s' },
+          { label: 'Cold prefill (7.3K ctx, WHT6 AR)', value: '2,936 tok/s (2.49s)' },
           { label: 'Short / cached TTFT', value: '0.12s' },
           { label: 'KV pool (pure VRAM BF16 KV)', value: '1,390,188 tokens (1.33× @ 1M)' },
           { label: 'Weights per GPU (target + drafter)', value: '13.4 GiB (281/281 native MXFP4)' },
         ],
         measured:
-          'Coding decode (T=0, reasoning_effort=low), ATEM tool calling (PASS), image vision (PASS), cold prefill, and 8-way concurrency on 2× R9700 (TP=2, full 1M context, DFlash-2 MXFP4 K=7 + radiance.env), 2026-12-21.',
+          'Coding decode (T=0, reasoning_effort=low), ATEM tool calling (PASS), image vision (PASS), 7.3K cold prefill, and 8-way concurrency on 2× R9700 (TP=2, full 1M context, DFlash-2 MXFP4 K=7 + radiance.env), 2026-12-21.',
       },
       {
         id: '1x-r9700',
-        prefill: { value: '2,677 tok/s', at: '8.5K-token cold prompt (3.20s)' },
-        decode: { value: '16.0 tok/s', at: 'one stream, T=0 (no drafter)' },
-        kvPool: { value: '265K tok', at: '5.63 GiB, BF16 KV (2.02× @ 128K)' },
+        prefill: { value: '2,070 tok/s', at: '7.3K cold prompt (3.53s)' },
+        decode: { value: '44.0 tok/s', at: 'one stream, T=0 (DFlash-2 MXFP4 K=7 + host embed)' },
+        kvPool: { value: '156.5K tok', at: 'BF16 KV (1.19× @ 128K)' },
         engine: 'vllm/vllm-openai-rocm:v0.35.0 with muse-glimmer/serve.sh',
         context: '131,072 tokens',
         concurrency: '4 requests (MAXSEQS)',
         serve: [
           {
-            title: 'Start on card 0 (1× R9700, 128K context)',
+            title: 'Start on card 0 (1× R9700, 128K ctx + DFlash-2 MXFP4 K=7)',
             code: 'GPUS=0 ./muse-glimmer/serve.sh',
-            note: 'TP=1 defaults to DRAFTER= (no specdec) and MAXLEN=131072 so 265K BF16 KV tokens fit cleanly on a single 32 GB R9700.',
+            note: 'Enables RADIANCE_EMBED_HOST=1 automatically on TP=1 (moves 2.50 GiB embed_tokens to pinned DDR5 RAM) so AWQ-MXFP4 + assistant-MXFP4 + 156.5K KV fit on one 32 GB R9700 (44.0 tok/s vs 16.0 tok/s without specdec). Pass DRAFTER= for 265K KV without specdec.',
           },
         ],
         metrics: [
-          { label: 'Generation, one stream (T=0)', value: '16.0 tok/s' },
-          { label: 'Cold prefill (8.5K ctx)', value: '2,677 tok/s' },
-          { label: 'Cached TTFT (8.5K ctx)', value: '0.28s' },
-          { label: 'KV pool (BF16 KV)', value: '265,147 tokens (2.02× @ 128K)' },
-          { label: 'VRAM weights', value: '21.71 GiB (260/260 native MXFP4)' },
+          { label: 'Generation, one stream (T=0, DFlash-2 MXFP4 K=7)', value: '44.0 tok/s' },
+          { label: '8 concurrent streams (total / per stream)', value: '135.5 / 16.9 tok/s' },
+          { label: 'Cold prefill (7.3K ctx)', value: '2,070 tok/s (3.53s)' },
+          { label: 'Short / cached TTFT', value: '0.23s' },
+          { label: 'KV pool (BF16 KV)', value: '156,503 tokens (1.19× @ 128K)' },
+          { label: 'VRAM weights (target + drafter, host embed)', value: '20.9 GiB (281/281 native MXFP4)' },
         ],
         measured:
-          'Rust coding decode (T=0), ATEM tool calling (PASS), image vision (PASS), and 8.5K cold/cached prefill on 1× R9700 (TP=1, 128K context, no drafter), 2026-12-21. Also verified MXFP4-FP8Attn on 1× R9700 (22.99 GiB weights, 153K KV, 15.4 tok/s, 1,975 tok/s prefill).',
+          'Coding decode (T=0, reasoning_effort=low), ATEM tool calling (PASS), image vision (PASS), 7.3K cold prefill, and 8-way concurrency on 1× R9700 (TP=1, 128K ctx, DFlash-2 MXFP4 K=7 + RADIANCE_EMBED_HOST=1), 2026-12-21.',
       },
     ],
     notes: [
