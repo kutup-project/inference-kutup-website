@@ -368,52 +368,52 @@ hf download kutup-project/Qwen4-35B-A3B-Dflash2-FP8 \\
     name: 'Muse-Glimmer-1.5-30B MXFP4',
     family: 'Muse',
     checkpoint: 'kutup-project/Muse-Glimmer-1.5-30B-Quark-AWQ-MXFP4',
-    drafter: 'kutup-project/Muse-Glimmer-1.5-30B-assistant-FP8',
+    drafter: 'kutup-project/Muse-Glimmer-1.5-30B-assistant-MXFP4',
     params: '29.8B dense (52 layers, 3:1 SWA)',
-    precision: ['mxfp4', 'fp8 dflash2', 'bf16 vision', 'bf16 kv'],
+    precision: ['mxfp4', 'mxfp4 dflash2', 'int2 head', 'bf16 vision', 'bf16 kv'],
     modality: 'Multimodal',
     status: 'stable',
     summary:
-      "Kutup's AMD Quark AWQ-MXFP4 quantization of Meta's Muse-Glimmer-1.5-30B (59.6 GB → 21.7 GiB, Apache 2.0) paired with our FP8 DFlash-2 K=15 drafter. Runs 260/260 linear layers on native gfx1201 MXFP4 kernels with 1.39M pure-VRAM BF16 KV tokens (full 1M context) and 60.0 tok/s decode on 2× R9700.",
+      "Kutup's AMD Quark AWQ-MXFP4 quantization of Meta's Muse-Glimmer-1.5-30B (59.6 GB → 21.7 GiB, Apache 2.0) paired with our MXFP4 DFlash-2 K=7 drafter and Radiance's lossless 2-bit Draft/Verify LM head. Runs 281/281 target + drafter linear layers on native gfx1201 MXFP4 kernels with 1.39M pure-VRAM BF16 KV tokens (full 1M context), 114.1 tok/s single-stream decode, and 407.5 tok/s 8-way concurrent on 2× R9700.",
     servedName: 'Muse-Glimmer-1.5-30B',
-    disk: 'about 22 GB for the target + 3.0 GB for the FP8 DFlash-2 drafter, plus the container image',
+    disk: 'about 22 GB for the target + 1.7 GB for the MXFP4 DFlash-2 drafter, plus the container image',
     setup: [
       { title: 'Clone', code: CLONE },
       {
         title: 'Download the checkpoints',
         code: `hf download kutup-project/Muse-Glimmer-1.5-30B-Quark-AWQ-MXFP4 \\
   --local-dir ~/models/Muse-Glimmer-1.5-30B-Quark-AWQ-MXFP4
-hf download kutup-project/Muse-Glimmer-1.5-30B-assistant-FP8 \\
-  --local-dir ~/models/Muse-Glimmer-1.5-30B-assistant-FP8`,
-        note: 'Apache 2.0 license (not gated). Also published: kutup-project/Muse-Glimmer-1.5-30B-Quark-MXFP4-FP8Attn (23.0 GB, FP8 attention + MXFP4 MLP).',
+hf download kutup-project/Muse-Glimmer-1.5-30B-assistant-MXFP4 \\
+  --local-dir ~/models/Muse-Glimmer-1.5-30B-assistant-MXFP4`,
+        note: 'Apache 2.0 license (not gated). Also published: kutup-project/Muse-Glimmer-1.5-30B-assistant-FP8 (3.0 GB) and kutup-project/Muse-Glimmer-1.5-30B-Quark-MXFP4-FP8Attn (23.0 GB).',
       },
     ],
     hardware: [
       {
         id: '2x-r9700',
-        prefill: { value: '1,466 tok/s', at: '8.5K-token cold prompt (5.84s)' },
-        decode: { value: '60.0 tok/s', at: 'one stream, T=0 (DFlash-2 FP8 K=15)' },
+        prefill: { value: '1,474 tok/s', at: '7.3K–8.5K cold prompt' },
+        decode: { value: '114.1 tok/s', at: 'one stream, T=0 (DFlash-2 MXFP4 K=7 + int2 head)' },
         kvPool: { value: '1.39M tok', at: '10.32 GiB/GPU, BF16 KV (1.33× @ 1M)' },
         engine: 'vllm/vllm-openai-rocm:v0.35.0 with muse-glimmer/serve.sh',
         context: '1,048,576 tokens (full 1M)',
         concurrency: '8 requests (MAXSEQS)',
         serve: [
           {
-            title: 'Start (2× R9700, full 1M context + DFlash-2 FP8)',
+            title: 'Start (2× R9700, full 1M context + DFlash-2 MXFP4 K=7)',
             code: './muse-glimmer/serve.sh',
-            note: 'Runs 260/260 MXFP4 linears on native radiance_mxfp4_fp8.so, DFlash-2 FP8 on radiance_fp8_gemm.so, and r4d.so P2P-BAR all-reduce. Set MODEL=Muse-Glimmer-1.5-30B-Quark-MXFP4-FP8Attn for the FP8-attention variant.',
+            note: 'Runs 281/281 MXFP4 linears on native radiance_mxfp4_fp8.so, 2-bit Draft/Verify LM head (exact top-80 rerank), dynamic speculative width, and r4d.so 6-bit quantized P2P-BAR all-reduce. Set DRAFTER=Muse-Glimmer-1.5-30B-assistant-FP8 for the FP8 drafter (112.8 tok/s).',
           },
         ],
         metrics: [
-          { label: 'Generation, one stream (T=0, DFlash-2 FP8)', value: '60.0 tok/s' },
-          { label: '8 concurrent streams (total / per stream)', value: '172.2 / 21.5 tok/s' },
-          { label: 'Cold prefill (8.5K ctx)', value: '1,466 tok/s' },
-          { label: 'Cached TTFT (8.5K ctx)', value: '0.21s' },
+          { label: 'Generation, one stream (T=0, DFlash-2 MXFP4 K=7)', value: '114.1 tok/s' },
+          { label: '8 concurrent streams (total / per stream)', value: '407.5 / 50.9 tok/s' },
+          { label: 'Cold prefill (7.3K–8.5K ctx)', value: '1,474 tok/s' },
+          { label: 'Short / cached TTFT', value: '0.12s' },
           { label: 'KV pool (pure VRAM BF16 KV)', value: '1,390,188 tokens (1.33× @ 1M)' },
-          { label: 'Weights per GPU (target + drafter)', value: '14.02 GiB' },
+          { label: 'Weights per GPU (target + drafter)', value: '13.4 GiB (281/281 native MXFP4)' },
         ],
         measured:
-          'Rust coding decode (T=0, reasoning_effort=low), ATEM tool calling (PASS), image vision (PASS), 8.5K cold/cached prefill, and 8-way concurrency on 2× R9700 (TP=2, full 1M context, DFlash-2 FP8 K=15), 2026-12-21.',
+          'Coding decode (T=0, reasoning_effort=low), ATEM tool calling (PASS), image vision (PASS), cold prefill, and 8-way concurrency on 2× R9700 (TP=2, full 1M context, DFlash-2 MXFP4 K=7 + radiance.env), 2026-12-21.',
       },
       {
         id: '1x-r9700',
