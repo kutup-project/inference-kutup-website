@@ -364,6 +364,92 @@ hf download kutup-project/Qwen4-35B-A3B-Dflash2-FP8 \\
     updated: '2026-12-16',
   },
   {
+    slug: 'muse-glimmer-1.5-30b-mxfp4',
+    name: 'Muse-Glimmer-1.5-30B MXFP4',
+    family: 'Muse',
+    checkpoint: 'kutup-project/Muse-Glimmer-1.5-30B-Quark-AWQ-MXFP4',
+    drafter: 'kutup-project/Muse-Glimmer-1.5-30B-assistant-FP8',
+    params: '29.8B dense (52 layers, 3:1 SWA)',
+    precision: ['mxfp4', 'fp8 dflash2', 'bf16 vision', 'bf16 kv'],
+    modality: 'Multimodal',
+    status: 'stable',
+    summary:
+      "Kutup's AMD Quark AWQ-MXFP4 quantization of Meta's Muse-Glimmer-1.5-30B (59.6 GB → 21.7 GiB, Apache 2.0) paired with our FP8 DFlash-2 K=15 drafter. Runs 260/260 linear layers on native gfx1201 MXFP4 kernels with 1.39M pure-VRAM BF16 KV tokens (full 1M context) and 60.0 tok/s decode on 2× R9700.",
+    servedName: 'Muse-Glimmer-1.5-30B',
+    disk: 'about 22 GB for the target + 3.0 GB for the FP8 DFlash-2 drafter, plus the container image',
+    setup: [
+      { title: 'Clone', code: CLONE },
+      {
+        title: 'Download the checkpoints',
+        code: `hf download kutup-project/Muse-Glimmer-1.5-30B-Quark-AWQ-MXFP4 \\
+  --local-dir ~/models/Muse-Glimmer-1.5-30B-Quark-AWQ-MXFP4
+hf download kutup-project/Muse-Glimmer-1.5-30B-assistant-FP8 \\
+  --local-dir ~/models/Muse-Glimmer-1.5-30B-assistant-FP8`,
+        note: 'Apache 2.0 license (not gated). Also published: kutup-project/Muse-Glimmer-1.5-30B-Quark-MXFP4-FP8Attn (23.0 GB, FP8 attention + MXFP4 MLP).',
+      },
+    ],
+    hardware: [
+      {
+        id: '2x-r9700',
+        prefill: { value: '1,466 tok/s', at: '8.5K-token cold prompt (5.84s)' },
+        decode: { value: '60.0 tok/s', at: 'one stream, T=0 (DFlash-2 FP8 K=15)' },
+        kvPool: { value: '1.39M tok', at: '10.32 GiB/GPU, BF16 KV (1.33× @ 1M)' },
+        engine: 'vllm/vllm-openai-rocm:v0.35.0 with muse-glimmer/serve.sh',
+        context: '1,048,576 tokens (full 1M)',
+        concurrency: '8 requests (MAXSEQS)',
+        serve: [
+          {
+            title: 'Start (2× R9700, full 1M context + DFlash-2 FP8)',
+            code: './muse-glimmer/serve.sh',
+            note: 'Runs 260/260 MXFP4 linears on native radiance_mxfp4_fp8.so, DFlash-2 FP8 on radiance_fp8_gemm.so, and r4d.so P2P-BAR all-reduce. Set MODEL=Muse-Glimmer-1.5-30B-Quark-MXFP4-FP8Attn for the FP8-attention variant.',
+          },
+        ],
+        metrics: [
+          { label: 'Generation, one stream (T=0, DFlash-2 FP8)', value: '60.0 tok/s' },
+          { label: '8 concurrent streams (total / per stream)', value: '172.2 / 21.5 tok/s' },
+          { label: 'Cold prefill (8.5K ctx)', value: '1,466 tok/s' },
+          { label: 'Cached TTFT (8.5K ctx)', value: '0.21s' },
+          { label: 'KV pool (pure VRAM BF16 KV)', value: '1,390,188 tokens (1.33× @ 1M)' },
+          { label: 'Weights per GPU (target + drafter)', value: '14.02 GiB' },
+        ],
+        measured:
+          'Rust coding decode (T=0, reasoning_effort=low), ATEM tool calling (PASS), image vision (PASS), 8.5K cold/cached prefill, and 8-way concurrency on 2× R9700 (TP=2, full 1M context, DFlash-2 FP8 K=15), 2026-12-21.',
+      },
+      {
+        id: '1x-r9700',
+        prefill: { value: '2,677 tok/s', at: '8.5K-token cold prompt (3.20s)' },
+        decode: { value: '16.0 tok/s', at: 'one stream, T=0 (no drafter)' },
+        kvPool: { value: '265K tok', at: '5.63 GiB, BF16 KV (2.02× @ 128K)' },
+        engine: 'vllm/vllm-openai-rocm:v0.35.0 with muse-glimmer/serve.sh',
+        context: '131,072 tokens',
+        concurrency: '4 requests (MAXSEQS)',
+        serve: [
+          {
+            title: 'Start on card 0 (1× R9700, 128K context)',
+            code: 'GPUS=0 ./muse-glimmer/serve.sh',
+            note: 'TP=1 defaults to DRAFTER= (no specdec) and MAXLEN=131072 so 265K BF16 KV tokens fit cleanly on a single 32 GB R9700.',
+          },
+        ],
+        metrics: [
+          { label: 'Generation, one stream (T=0)', value: '16.0 tok/s' },
+          { label: 'Cold prefill (8.5K ctx)', value: '2,677 tok/s' },
+          { label: 'Cached TTFT (8.5K ctx)', value: '0.28s' },
+          { label: 'KV pool (BF16 KV)', value: '265,147 tokens (2.02× @ 128K)' },
+          { label: 'VRAM weights', value: '21.71 GiB (260/260 native MXFP4)' },
+        ],
+        measured:
+          'Rust coding decode (T=0), ATEM tool calling (PASS), image vision (PASS), and 8.5K cold/cached prefill on 1× R9700 (TP=1, 128K context, no drafter), 2026-12-21. Also verified MXFP4-FP8Attn on 1× R9700 (22.99 GiB weights, 153K KV, 15.4 tok/s, 1,975 tok/s prefill).',
+      },
+    ],
+    notes: [
+      'Enables --reasoning-parser muse_glimmer and --enable-auto-tool-choice --tool-call-parser muse_glimmer automatically; supports reasoning_effort (low, medium, high, xhigh).',
+      'VIDEO=0 (--limit-mm-per-prompt \'{"video":0}\') is set by default on vLLM v0.35.0 to avoid the 76,800-token dummy video profiling spike while keeping full image vision + text enabled.',
+      'Only 2 KV heads with 3:1 sliding-window attention (2048 window) gives 1.39M pure-VRAM BF16 KV tokens on 2× R9700 — no CPU KV offloading needed for 1M context.',
+    ],
+    sources: ['muse-glimmer/README.md'],
+    updated: '2026-12-21',
+  },
+  {
     slug: 'medgemma-27b-it-mxfp4',
     name: 'MedGemma-27B-IT MXFP4',
     family: 'Gemma',
