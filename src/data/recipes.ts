@@ -374,7 +374,7 @@ hf download kutup-project/Qwen4-35B-A3B-Dflash2-FP8 \\
     modality: 'Multimodal',
     status: 'recommended',
     summary:
-      "Kutup's AMD Quark AWQ-MXFP4 quantization of Meta's Muse-Glimmer-1.5-30B (59.6 GB → 21.7 GiB, Apache 2.0) paired with our MXFP4 DFlash-2 K=7 drafter, Radiance's lossless 2-bit Draft/Verify LM head, host-RAM embed_tokens, and FP8 KV cache. Runs 281/281 target + drafter linear layers on native gfx1201 MXFP4 kernels with 124.7 tok/s decode, 428.9 tok/s 8-way concurrent, 2,905 tok/s cold prefill, and 2.65M pure-VRAM KV tokens on 2× R9700 — plus 44.0 tok/s with 156K BF16 KV on a single R9700.",
+      "Kutup's AMD Quark AWQ-MXFP4 quantization of Meta's Muse-Glimmer-1.5-30B (59.6 GB → 21.7 GiB, Apache 2.0) paired with our MXFP4 DFlash-2 K=7 drafter, Radiance's lossless 2-bit Draft/Verify LM head, fused SwiGLU+FP8 quant (RADIANCE_SILU_MUL_QUANT=1), host-RAM embed_tokens, and FP8 KV cache. Runs 281/281 target + drafter linear layers on native gfx1201 MXFP4 kernels with up to 181.9–188.6 tok/s coding decode, 700.3 tok/s 8-way concurrent, 2,905 tok/s cold prefill, and 2.65M pure-VRAM KV tokens on 2× R9700 — plus 44.0 tok/s with 156K BF16 KV on a single R9700.",
     servedName: 'Muse-Glimmer-1.5-30B',
     disk: 'about 22 GB for the target + 1.7 GB for the MXFP4 DFlash-2 drafter, plus the container image',
     setup: [
@@ -392,7 +392,7 @@ hf download kutup-project/Muse-Glimmer-1.5-30B-assistant-MXFP4 \\
       {
         id: '2x-r9700',
         prefill: { value: '2,905 tok/s', at: '7.3K cold prompt (2.52s, WHT6 AR)' },
-        decode: { value: '124.7 tok/s', at: 'one stream, T=0 (DFlash-2 MXFP4 K=7 + int2 head + FP8 KV)' },
+        decode: { value: '181.9 tok/s', at: 'one stream, T=0 (DFlash-2 K=7 + silu_mul_quant + FP8 KV)' },
         kvPool: { value: '2.65M tok', at: '9.75 GB/GPU, FP8 KV (2.53× @ 1M)' },
         engine: 'vllm/vllm-openai-rocm:v0.35.0 with muse-glimmer/serve.sh',
         context: '1,048,576 tokens (full 1M)',
@@ -401,19 +401,19 @@ hf download kutup-project/Muse-Glimmer-1.5-30B-assistant-MXFP4 \\
           {
             title: 'Start (2× R9700, full 1M context + DFlash-2 MXFP4 K=7 + FP8 KV)',
             code: './muse-glimmer/serve.sh',
-            note: 'Runs 281/281 MXFP4 linears on native radiance_mxfp4_fp8.so, 2-bit Draft/Verify LM head (exact top-128 rerank), host-RAM embed_tokens (+1.25 GiB/GPU), FP8 KV cache, dynamic speculative width, and r4d.so 6-bit WHT6 P2P-BAR all-reduce (112 MB threshold). Pass KV_DTYPE=auto for BF16 KV (114.9 tok/s, 1.39M KV).',
+            note: 'Runs 281/281 MXFP4 linears on native radiance_mxfp4_fp8.so, fused silu_mul_quant across all 52 SwiGLU MLPs (RADIANCE_SILU_MUL_QUANT=1), 2-bit Draft/Verify LM head (exact top-128 rerank), host-RAM embed_tokens (+1.25 GiB/GPU), FP8 KV cache, and r4d.so 6-bit WHT6 P2P-BAR all-reduce. Pass KV_DTYPE=auto for BF16 KV (1.39M KV).',
           },
         ],
         metrics: [
-          { label: 'Generation, one stream (T=0, DFlash-2 MXFP4 K=7)', value: '124.7 tok/s' },
-          { label: '8 concurrent streams (total / per stream)', value: '428.9 / 53.6 tok/s' },
+          { label: 'Coding decode, one stream (T=0, silu_mul_quant + DFlash-2 K=7)', value: '181.9–188.6 tok/s' },
+          { label: '8 concurrent coding streams (total / per stream)', value: '700.3 / 87.5 tok/s' },
           { label: 'Cold prefill (7.3K ctx, WHT6 AR)', value: '2,905 tok/s (2.52s)' },
           { label: 'Short / cached TTFT', value: '0.13s' },
           { label: 'KV pool (pure VRAM FP8 KV @ 9.75 GB/GPU)', value: '2,653,671 tokens (2.53× @ 1M)' },
           { label: 'VRAM weights per GPU (target + drafter, host embed)', value: '12.1 GiB (281/281 native MXFP4)' },
         ],
         measured:
-          'Coding decode (T=0, reasoning_effort=low), ATEM tool calling (PASS), 25K NIAH (PASS), image vision (PASS), 7.3K cold prefill, and 8-way concurrency on 2× R9700 (TP=2, full 1M context, DFlash-2 MXFP4 K=7 + FP8 KV + RADIANCE_EMBED_HOST=1), 2026-12-21.',
+          'Coding decode (T=0, 256 tok, +17.2% over pre-fusion 155.2 tok/s baseline) and 8-way concurrency (2,048 tok) with RADIANCE_SILU_MUL_QUANT=1 on 2× R9700 (TP=2, full 1M context, DFlash-2 MXFP4 K=7 + FP8 KV + RADIANCE_EMBED_HOST=1), 2026-12-23.',
       },
       {
         id: '1x-r9700',
@@ -448,7 +448,7 @@ hf download kutup-project/Muse-Glimmer-1.5-30B-assistant-MXFP4 \\
       'Only 2 KV heads with 3:1 sliding-window attention (2048 window) gives 1.39M pure-VRAM BF16 KV tokens on 2× R9700 — no CPU KV offloading needed for 1M context.',
     ],
     sources: ['muse-glimmer/README.md'],
-    updated: '2026-12-21',
+    updated: '2026-12-23',
   },
   {
     slug: 'medgemma-27b-it-mxfp4',
