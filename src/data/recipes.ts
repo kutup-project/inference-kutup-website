@@ -410,10 +410,11 @@ hf download kutup-project/Muse-Glimmer-1.5-30B-assistant-MXFP4 \\
           { label: 'Cold prefill (7.3K ctx, WHT6 AR)', value: '2,905 tok/s (2.52s)' },
           { label: 'Short / cached TTFT', value: '0.13s' },
           { label: 'KV pool (pure VRAM FP8 KV @ 9.75 GB/GPU)', value: '2,653,671 tokens (2.53× @ 1M)' },
+          { label: 'Long-context NIAH (FP8 KV, pure VRAM)', value: '100K / 300K / 500K / 800K PASS (4/4)' },
           { label: 'VRAM weights per GPU (target + drafter, host embed)', value: '12.1 GiB (281/281 native MXFP4)' },
         ],
         measured:
-          'Coding decode (T=0, 256 tok, bit-exact parity) and 8-way concurrency (779.3 tok/s, +15.1% over pre-fusion 677.0 tok/s baseline) with RADIANCE_SANDWICH_QUANT=1 + RADIANCE_SILU_MUL_QUANT=1 on 2× R9700 (TP=2, full 1M context, DFlash-2 MXFP4 K=7 + FP8 KV + RADIANCE_EMBED_HOST=1), 2026-12-23.',
+          'Coding decode (T=0, 256 tok, bit-exact parity), 8-way concurrency (779.3 tok/s, +15.1% over pre-fusion 677.0 tok/s baseline), and 100K/300K/500K/800K needle-in-a-haystack recall (4/4 PASS) with RADIANCE_SANDWICH_QUANT=1 + RADIANCE_SILU_MUL_QUANT=1 on 2× R9700 (TP=2, full 1M context, DFlash-2 MXFP4 K=7 + FP8 KV + RADIANCE_EMBED_HOST=1), 2026-12-23.',
       },
       {
         id: '1x-r9700',
