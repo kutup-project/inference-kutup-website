@@ -250,7 +250,7 @@ export const recipes: Recipe[] = [
     params: '35B total, 3B active (MoE)',
     precision: ['mxfp4', 'fp8 attention', 'fp8 kv', 'fp8 ple', 'fp8 drafter'],
     modality: 'Multimodal',
-    status: 'recommended',
+    status: 'stable',
     summary:
       "Kutup's compact 44.4 GB MXFP4 + FP8-attention + FP8-PLE quantization of Qwen4-35B-A3B with calibrated FP8 QSA KV scales and an FP8 DFlash2 drafter (K=7), on native gfx1201 kernels. 3.3× faster than stock vLLM qwen4 on 2× R9700 and fits on 1× R9700 with ≤34 GB host RAM.",
     servedName: 'Qwen4-35B-A3B',
@@ -372,7 +372,7 @@ hf download kutup-project/Qwen4-35B-A3B-Dflash2-FP8 \\
     params: '29.8B dense (52 layers, 3:1 SWA)',
     precision: ['mxfp4', 'mxfp4 dflash2', 'int2 head', 'bf16 vision', 'fp8 kv'],
     modality: 'Multimodal',
-    status: 'stable',
+    status: 'recommended',
     summary:
       "Kutup's AMD Quark AWQ-MXFP4 quantization of Meta's Muse-Glimmer-1.5-30B (59.6 GB → 21.7 GiB, Apache 2.0) paired with our MXFP4 DFlash-2 K=7 drafter, Radiance's lossless 2-bit Draft/Verify LM head, host-RAM embed_tokens, and FP8 KV cache. Runs 281/281 target + drafter linear layers on native gfx1201 MXFP4 kernels with 124.7 tok/s decode, 428.9 tok/s 8-way concurrent, 2,905 tok/s cold prefill, and 2.65M pure-VRAM KV tokens on 2× R9700 — plus 44.0 tok/s with 156K BF16 KV on a single R9700.",
     servedName: 'Muse-Glimmer-1.5-30B',
