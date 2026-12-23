@@ -533,6 +533,79 @@ hf download kutup-project/Muse-Glimmer-1.5-30B-assistant-MXFP4 \\
     sources: ['medgemma/README.md'],
     updated: '2026-12-08',
   },
+  {
+    slug: 'deepseek-v4.1-flash-1214-iq1m',
+    name: 'DeepSeek-V4.1-Flash-1214 UD-IQ1_M',
+    family: 'DeepSeek',
+    checkpoint: 'kutup-project/DeepSeek-V4.1-Flash-1214-UD-IQ1_M-Strata',
+    drafter: 'deepseek-ai/DeepSeek-V4.1-Flash-1214 (embedded DSpark mtp.*)',
+    params: '763B MoE + 196B Engram',
+    precision: ['ud-iq1_m', 'iq4_nl engram', 'fp8 kv', 'dspark'],
+    modality: 'Text',
+    status: 'experimental',
+    summary:
+      'Official-source DeepSeek-V4.1-Flash-1214 (Unsloth Dynamic UD-IQ1_M + embedded DSpark 5-token drafter) running natively on 2× R9700 + 256 GB DDR5 via kutup-strata HIP with 1M context and zero NVMe runtime I/O.',
+    servedName: 'DeepSeek-V4.1-Flash-1214-UD-IQ1_M',
+    disk: '242.1 GiB single .basalt pack (0 B/tok NVMe runtime reads once loaded into VRAM + DDR5)',
+    setup: [
+      { title: 'Clone kutup-inference & kutup-strata', code: `${CLONE}\ngit clone https://github.com/kutup-project/kutup-strata` },
+      {
+        title: 'Build strata-ds41 for gfx1201 HIP',
+        code: `cd kutup-strata
+cmake -B build-hip -G Ninja -DSTRATA_USE_HIP=ON -DSTRATA_HIP_ARCHS=gfx1201 -DCMAKE_BUILD_TYPE=Release engine
+cmake --build build-hip --target strata-ds41 -j`,
+      },
+      {
+        title: 'Download official-source Kutup pack (242.1 GiB)',
+        code: `hf download kutup-project/DeepSeek-V4.1-Flash-1214-UD-IQ1_M-Strata \\
+  DeepSeek-V4.1-Flash-1214-UD-IQ1_M-Kutup.basalt \\
+  --local-dir ~/models/kutup-ds41-UD-IQ1_M`,
+        note: 'Or build directly from official unsloth/DeepSeek-V4.1-Flash-1214-GGUF + deepseek-ai/DeepSeek-V4.1-Flash-1214 using ./quant/build_deepseek41_pack.sh UD-IQ1_M.',
+      },
+    ],
+    hardware: [
+      {
+        id: '2x-r9700',
+        prefill: { value: '45.9 tok/s', at: '64-token chunked MoE prefill (warm)' },
+        decode: { value: '42.8 tok/s', at: 'DSpark d=5, warm learned profile' },
+        kvPool: { value: '1,048,576 tok', at: '1M native, sparse FP8/FP4 KV' },
+        engine: 'kutup-strata (strata-ds41 gfx1201 HIP) + deepseek-v4.1-flash/serve.sh',
+        context: '1,048,576 tokens (native 1M)',
+        concurrency: '1 stream (OpenAI + Anthropic APIs)',
+        serve: [
+          {
+            title: 'Start OpenAI + Anthropic server on :8080 (1M context + DSpark)',
+            code: './deepseek-v4.1-flash/serve.sh',
+            note: 'Loads 177/384 experts/layer on GPU 0, 114/384 + DSpark (64/128) on GPU 1, and remaining experts + full 103 GiB IQ4_NL Engram into DDR5 RAM in ~44s.',
+          },
+        ],
+        metrics: [
+          { label: 'Decode, warm learned profile (DSpark d=5)', value: '42.75 tok/s' },
+          { label: 'Decode, cold static profile (DSpark d=5)', value: '29.54 tok/s' },
+          { label: 'Decode, plain T=1 (no DSpark)', value: '16.25 tok/s' },
+          { label: 'Prefill, 64-tok chunked MoE (warm)', value: '45.85 tok/s' },
+          { label: 'DSpark acceptance', value: '4.55–5.38 tok/step (71–88%)' },
+          { label: 'GPU expert hit rate (warm LFU profile)', value: '88.7%' },
+          { label: 'VRAM usage (GPU0 / GPU1)', value: '28.3 GiB / 28.4 GiB (incl. DSpark)' },
+          { label: 'DDR5 RAM usage (zero NVMe runtime I/O)', value: '181.5 GiB (77.8 experts + 103.0 Engram + 0.7 embd)' },
+          { label: 'Cold startup (POSIX_FADV_DONTNEED)', value: '43.8 s' },
+        ],
+        measured:
+          '2× AMD Radeon AI PRO R9700 (64 GB VRAM) + 256 GB DDR5 + Ryzen 5 9600X (12 threads), 1M native context (--kv fp8), DSpark d=5 (--dspark-experts 64), 2026-12-22.',
+        notes: [
+          'Requires 256 GB system DDR5 RAM in addition to 2× 32 GB R9700 GPUs so the entire 103 GiB Engram table and cold experts stay 100% RAM-resident with zero NVMe wear.',
+          'Dynamic session-adaptive VRAM LFU promotion saves learned hot-expert rankings to ~/.cache/kutup-strata/ds41-user.prof and reloads them on boot.',
+        ],
+      },
+    ],
+    notes: [
+      'Serves both OpenAI (/v1/chat/completions, /v1/models) and Anthropic (/v1/messages with streaming thinking_delta blocks) on port 8080.',
+      'Exact non-greedy DSpark speculative rejection sampling works for both temperature=0 and temperature>0.',
+      'For fast daily chat and high-concurrency agentic loops, Muse-Glimmer-1.5-30B MXFP4 (100% VRAM, 124.7 tok/s) remains the recommended default; DeepSeek-V4.1-Flash-1214 is an optional specialist for 763B + Engram depth.',
+    ],
+    sources: ['deepseek-v4.1-flash/serve.sh', 'deepseek-v4.1-flash/openai_server.py', 'quant/build_deepseek41_pack.sh'],
+    updated: '2026-12-23',
+  },
 ]
 
 export const getRecipe = (slug: string) => recipes.find((r) => r.slug === slug)
