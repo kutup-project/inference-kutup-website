@@ -9,6 +9,7 @@ const items = [
   { label: 'Benchmarks', href: '/benchmarks', external: false },
   { label: 'How it works', href: '/#how-it-works', external: false },
   { label: 'Models', href: LINKS.huggingface, external: true },
+  { label: 'Kutup AI', href: LINKS.aiPlatform, external: true },
 ]
 const path = Astro.url.pathname
 const isActive = (href: string) => !href.includes('#') && href !== '/' && path.startsWith(href)

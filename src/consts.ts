@@ -18,6 +18,7 @@ export const LINKS = {
   issues: `${REPO}/issues`,
   requestRecipe: `${REPO}/issues/new?title=Recipe%20request%3A%20&labels=recipe`,
   huggingface: 'https://huggingface.co/kutup-project',
+  aiPlatform: 'https://ai.kutup.dev',
   kutup: 'https://kutup.dev',
   // Upstream projects this fork is built on.
   upstreamFork: 'https://codeberg.org/ggz14/radiance-vllm-mxfp4',
