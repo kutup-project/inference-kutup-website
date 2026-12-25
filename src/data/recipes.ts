@@ -638,6 +638,7 @@ hf download kutup-project/Muse-Glimmer-1.5-30B-assistant-MXFP4 \\
     hardware: [
       {
         id: '2x-r9700',
+        prefill: { value: '5,434 tok/s', at: '11.1K cold prompt (2.05s)' },
         decode: { value: '221.2 tok/s', at: 'one stream, T=0 (DFlash-2 K=7 + sandwich_rms_quant + silu_mul_quant)' },
         kvPool: { value: '2.65M tok', at: '9.75 GB/GPU, FP8 KV (2.53× @ 1M)' },
         engine: 'vllm/vllm-openai-rocm:v0.35.0 with muse-glimmer/serve.sh',
@@ -653,15 +654,19 @@ hf download kutup-project/Muse-Glimmer-1.5-30B-assistant-MXFP4 \\
         metrics: [
           { label: 'Coding decode, one stream (T=0, 768 tok)', value: '221.2 tok/s' },
           { label: '8 concurrent coding streams (total / per stream)', value: '930.2 / 116.3 tok/s' },
+          { label: 'Cold prefill (11.1K ctx)', value: '5,434 tok/s (2.05s)' },
           { label: 'DFlash-2 MXFP4 acceptance (stock drafter)', value: '4.61–6.40 tok/step (51.6–77.1%)' },
           { label: 'KV pool (pure VRAM FP8 KV @ 9.75 GB/GPU)', value: '2,653,671 tokens (2.53× @ 1M)' },
           { label: 'Prefill NIAH (~6K ctx, M >= 513)', value: 'PASS (1.22s)' },
         ],
         measured:
-          'Live 2× R9700 (TP=2, full 1M context, DFlash-2 MXFP4 K=7 + RADIANCE_SANDWICH_QUANT=1 + RADIANCE_SILU_MUL_QUANT=1 + FP8 KV) coding decode, 8× concurrency, and ~6K NIAH verification, 2026-12-25.',
+          'Live 2× R9700 (TP=2, full 1M context, DFlash-2 MXFP4 K=7 + RADIANCE_SANDWICH_QUANT=1 + RADIANCE_SILU_MUL_QUANT=1 + FP8 KV) coding decode, 8× concurrency, 11.1K cold prefill, and ~6K NIAH verification, 2026-12-25.',
       },
       {
         id: '1x-r9700',
+        prefill: { value: '3,254 tok/s', at: '8.1K cold prompt (2.48s)' },
+        decode: { value: '60.4 tok/s', at: 'one stream, T=0 (DFlash-2 K=7 + sandwich_rms_quant + silu_mul_quant)' },
+        kvPool: { value: '156.9K tok', at: 'FP8 KV (1.20× @ 128K)' },
         engine: 'vllm/vllm-openai-rocm:v0.35.0 with muse-glimmer/serve.sh',
         context: '131,072 tokens',
         concurrency: '4 requests (MAXSEQS)',
@@ -669,10 +674,16 @@ hf download kutup-project/Muse-Glimmer-1.5-30B-assistant-MXFP4 \\
           {
             title: 'Start on card 0 (1× R9700, 128K ctx + DFlash-2 MXFP4 K=7 + FP8 KV)',
             code: 'GPUS=0 MODEL=Muse-Glimmer-1.5-30B-Unbound-Quark-AWQ-MXFP4 ./muse-glimmer/serve.sh',
-            note: 'Same footprint and speed profile as stock Muse-Glimmer-1.5-30B MXFP4 on 1× R9700 (~65–79 tok/s, 159.4K FP8 KV). Not separately benchmarked on TP=1.',
+            note: 'Enables RADIANCE_EMBED_HOST=1, RADIANCE_SILU_MUL_QUANT=1, RADIANCE_SANDWICH_QUANT=1, and FP8 KV automatically on TP=1.',
           },
         ],
-        metrics: [],
+        metrics: [
+          { label: 'Coding decode, one stream (T=0, 512 tok)', value: '60.4 tok/s' },
+          { label: 'Cold prefill (8.1K ctx)', value: '3,254 tok/s (2.48s)' },
+          { label: 'KV pool (FP8 KV)', value: '156,912 tokens (1.20× @ 128K)' },
+        ],
+        measured:
+          'Live 1× R9700 (TP=1, 128K ctx, DFlash-2 MXFP4 K=7 + RADIANCE_SANDWICH_QUANT=1 + RADIANCE_SILU_MUL_QUANT=1 + FP8 KV) coding decode and 8.1K cold prefill, 2026-12-25.',
       },
     ],
     notes: [
@@ -711,6 +722,9 @@ hf download kutup-project/Qwen4-35B-A3B-Dflash2-FP8 \\
     hardware: [
       {
         id: '2x-r9700',
+        prefill: { value: '11,593 tok/s', at: '14.1K cold prompt (1.22s)' },
+        decode: { value: '150.7 tok/s', at: 'one stream, T=0 (DFlash2-FP8 K=7)' },
+        kvPool: { value: '1.38M tok', at: 'GPU_UTIL=0.80 (1.32× @ 1M)' },
         engine: 'vllm/vllm-openai-rocm:v0.35.0 with qwen4/serve.sh',
         context: '1,048,576 tokens (full 1M)',
         concurrency: '8 requests (MAXSEQS)',
@@ -718,27 +732,22 @@ hf download kutup-project/Qwen4-35B-A3B-Dflash2-FP8 \\
           {
             title: 'Start (2× R9700, exact BF16 PLE)',
             code: 'MODEL=Qwen4-35B-A3B-abliterated-Quark-MXFP4-FP8Attn-BF16PLE ./qwen4/serve.sh',
-            note: 'Identical runtime architecture, VRAM footprint (~23.9 GB/GPU), and 1.44M–2.34M KV pool as stock Qwen4-35B-A3B MXFP4. Not separately re-benchmarked on the 18-prompt suite.',
+            note: 'Exact BF16 PLE shards (64.9 GB host RAM) with ~23.9 GB VRAM and 1.38M–2.34M KV pool (pass KV_MEM=15500000000 for 2.34M KV).',
           },
           {
             title: 'Start (2× R9700, compact FP8 PLE)',
             code: 'MODEL=Qwen4-35B-A3B-abliterated-Quark-MXFP4-FP8Attn-FP8PLE ./qwen4/serve.sh',
           },
         ],
-        metrics: [],
-      },
-      {
-        id: '1x-r9700',
-        engine: 'vllm/vllm-openai-rocm:v0.35.0 with qwen4/serve-tp1.sh',
-        context: '204,800 tokens',
-        concurrency: '1 request (MAXSEQS)',
-        serve: [
-          {
-            title: 'Start on 1× R9700 (FP8 PLE, ≤34 GB RAM)',
-            code: 'MODEL=Qwen4-35B-A3B-abliterated-Quark-MXFP4-FP8Attn-FP8PLE WAIT=1 ./qwen4/serve-tp1.sh',
-          },
+        metrics: [
+          { label: 'Coding decode, one stream (T=0, 512 tok)', value: '150.7 tok/s' },
+          { label: '8 concurrent coding streams (total / per stream)', value: '249.5 / 31.2 tok/s' },
+          { label: 'Cold prefill (14.1K ctx)', value: '11,593 tok/s (1.22s)' },
+          { label: 'DFlash2-FP8 acceptance (stock drafter)', value: '3.54 tok/step (36.2%)' },
+          { label: 'KV pool (GPU_UTIL=0.80)', value: '1,380,798 tokens (1.32× @ 1M)' },
         ],
-        metrics: [],
+        measured:
+          'Live 2× R9700 (TP=2, full 1M context, FP8Attn-BF16PLE + DFlash2-FP8 K=7 + FP16 SSM) coding decode, 8× concurrency, and 14.1K cold prefill, 2026-12-25.',
       },
     ],
     notes: [
