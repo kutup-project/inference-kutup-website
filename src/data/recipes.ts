@@ -539,7 +539,7 @@ hf download kutup-project/Muse-Glimmer-1.5-30B-assistant-MXFP4 \\
     name: 'DeepSeek-V4.1-Flash-1214 UD-IQ1_M',
     family: 'DeepSeek',
     checkpoint: 'kutup-project/DeepSeek-V4.1-Flash-1214-UD-IQ1_M-Strata',
-    drafter: 'deepseek-ai/DeepSeek-V4.1-Flash-1214 (embedded DSpark mtp.*)',
+    drafter: 'kutup-project/DeepSeek-V4.1-Flash-1214-UD-IQ1_M-Strata',
     params: '763B MoE + 196B Engram',
     precision: ['ud-iq1_m', 'iq4_nl engram', 'fp8 kv', 'dspark'],
     modality: 'Text',
