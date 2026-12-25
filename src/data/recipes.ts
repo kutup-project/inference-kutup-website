@@ -57,6 +57,8 @@ export interface Recipe {
   precision: string[]
   modality: 'Text' | 'Multimodal'
   status: Status
+  /** Uncensored / abliterated community derivative (shown under the Uncensored tab). */
+  uncensored?: boolean
   summary: string
   /** Name clients send in the `model` field. */
   servedName: string
@@ -606,6 +608,145 @@ cmake --build build-hip --target strata-ds41 -j`,
     ],
     sources: ['deepseek-v4.1-flash/serve.sh', 'deepseek-v4.1-flash/openai_server.py', 'quant/build_deepseek41_pack.sh'],
     updated: '2026-12-23',
+  },
+  {
+    slug: 'muse-glimmer-1.5-30b-unbound-mxfp4',
+    name: 'Muse-Glimmer-1.5-30B-Unbound MXFP4',
+    family: 'Muse',
+    checkpoint: 'kutup-project/Muse-Glimmer-1.5-30B-Unbound-Quark-AWQ-MXFP4',
+    drafter: 'kutup-project/Muse-Glimmer-1.5-30B-assistant-MXFP4',
+    params: '29.8B dense (52 layers, 3:1 SWA)',
+    precision: ['mxfp4', 'awq', 'mxfp4 dflash2', 'fp8 kv'],
+    modality: 'Multimodal',
+    status: 'recommended',
+    uncensored: true,
+    summary:
+      'Kutup’s AMD Quark AWQ-MXFP4 quantization of Muse-Glimmer-1.5-30B-Unbound by nokeep (zero-LoRA surgical abliteration, Apache-2.0 + NOTICE). Keeps full compatibility with our stock MXFP4 DFlash-2 drafter (4.61–6.40 mean accepted tokens), reaching 221.2 tok/s 1× coding decode and 930.2 tok/s 8× concurrent with 2.65M pure-VRAM FP8 KV on 2× R9700.',
+    servedName: 'Muse-Glimmer-1.5-30B',
+    disk: 'about 22 GB for the target + 1.7 GB for the MXFP4 DFlash-2 drafter, plus the container image',
+    setup: [
+      { title: 'Clone', code: CLONE },
+      {
+        title: 'Download the checkpoints',
+        code: `hf download kutup-project/Muse-Glimmer-1.5-30B-Unbound-Quark-AWQ-MXFP4 \\
+  --local-dir ~/models/Muse-Glimmer-1.5-30B-Unbound-Quark-AWQ-MXFP4
+hf download kutup-project/Muse-Glimmer-1.5-30B-assistant-MXFP4 \\
+  --local-dir ~/models/Muse-Glimmer-1.5-30B-assistant-MXFP4`,
+        note: 'Apache-2.0 (auto-gated on Hugging Face, upstream NOTICE retained verbatim). Derived from nokeepai/Muse-Glimmer-1.5-30B-Unbound (https://nokeep.ai) and meta-models/Muse-Glimmer-1.5-30B.',
+      },
+    ],
+    hardware: [
+      {
+        id: '2x-r9700',
+        decode: { value: '221.2 tok/s', at: 'one stream, T=0 (DFlash-2 K=7 + sandwich_rms_quant + silu_mul_quant)' },
+        kvPool: { value: '2.65M tok', at: '9.75 GB/GPU, FP8 KV (2.53× @ 1M)' },
+        engine: 'vllm/vllm-openai-rocm:v0.35.0 with muse-glimmer/serve.sh',
+        context: '1,048,576 tokens (full 1M)',
+        concurrency: '8 requests (MAXSEQS)',
+        serve: [
+          {
+            title: 'Start (2× R9700, full 1M context + DFlash-2 MXFP4 K=7 + FP8 KV)',
+            code: 'MODEL=Muse-Glimmer-1.5-30B-Unbound-Quark-AWQ-MXFP4 ./muse-glimmer/serve.sh',
+            note: 'Runs the exact same Radiance gfx1201 MXFP4 stack as stock Muse-Glimmer (281/281 native MXFP4 linears, 103 sandwich_rms_quant sites, 52 silu_mul_quant layers, 2-bit Draft/Verify LM head, host-RAM embed_tokens, FP8 KV).',
+          },
+        ],
+        metrics: [
+          { label: 'Coding decode, one stream (T=0, 768 tok)', value: '221.2 tok/s' },
+          { label: '8 concurrent coding streams (total / per stream)', value: '930.2 / 116.3 tok/s' },
+          { label: 'DFlash-2 MXFP4 acceptance (stock drafter)', value: '4.61–6.40 tok/step (51.6–77.1%)' },
+          { label: 'KV pool (pure VRAM FP8 KV @ 9.75 GB/GPU)', value: '2,653,671 tokens (2.53× @ 1M)' },
+          { label: 'Prefill NIAH (~6K ctx, M >= 513)', value: 'PASS (1.22s)' },
+        ],
+        measured:
+          'Live 2× R9700 (TP=2, full 1M context, DFlash-2 MXFP4 K=7 + RADIANCE_SANDWICH_QUANT=1 + RADIANCE_SILU_MUL_QUANT=1 + FP8 KV) coding decode, 8× concurrency, and ~6K NIAH verification, 2026-12-25.',
+      },
+      {
+        id: '1x-r9700',
+        engine: 'vllm/vllm-openai-rocm:v0.35.0 with muse-glimmer/serve.sh',
+        context: '131,072 tokens',
+        concurrency: '4 requests (MAXSEQS)',
+        serve: [
+          {
+            title: 'Start on card 0 (1× R9700, 128K ctx + DFlash-2 MXFP4 K=7 + FP8 KV)',
+            code: 'GPUS=0 MODEL=Muse-Glimmer-1.5-30B-Unbound-Quark-AWQ-MXFP4 ./muse-glimmer/serve.sh',
+            note: 'Same footprint and speed profile as stock Muse-Glimmer-1.5-30B MXFP4 on 1× R9700 (~65–79 tok/s, 159.4K FP8 KV). Not separately benchmarked on TP=1.',
+          },
+        ],
+        metrics: [],
+      },
+    ],
+    notes: [
+      'Attribution: "Muse-Glimmer-1.5-30B-Unbound by nokeep" (https://nokeep.ai), derived from meta-models/Muse-Glimmer-1.5-30B (Meta Platforms, Inc.), Apache-2.0 with NOTICE retained.',
+      'Zero-LoRA surgical abliteration preserves the hidden-state geometry, so the stock Muse-Glimmer-1.5-30B-assistant-MXFP4 drafter works at full acceptance rate without retraining.',
+    ],
+    sources: ['muse-glimmer/serve.sh', 'quant/quantize_muse_glimmer.py'],
+    updated: '2026-12-25',
+  },
+  {
+    slug: 'qwen4-35b-a3b-abliterated-mxfp4',
+    name: 'Qwen4-35B-A3B Abliterated MXFP4',
+    family: 'Qwen',
+    checkpoint: 'kutup-project/Qwen4-35B-A3B-abliterated-Quark-MXFP4-FP8Attn-BF16PLE',
+    drafter: 'kutup-project/Qwen4-35B-A3B-Dflash2-FP8',
+    params: '35B MoE (3B active)',
+    precision: ['mxfp4', 'fp8 attn', 'bf16/fp8 ple', 'fp8 dflash2'],
+    modality: 'Multimodal',
+    status: 'stable',
+    uncensored: true,
+    summary:
+      'Kutup’s AMD Quark MXFP4 + FP8-Attention quantization family of the OrcaRouter abliterated Qwen4-35B-A3B. Published in three PLE/attention variants (FP8Attn-BF16PLE, FP8Attn-FP8PLE, and Quark-MXFP4) and served with our DFlash2-FP8 drafter on the native gfx1201 Qwen4 engine.',
+    servedName: 'Qwen4-35B-A3B',
+    disk: 'about 65 GB (BF16PLE, ≥128 GB RAM) or 39 GB (FP8PLE, ≥32 GB RAM) + 2.8 GB drafter',
+    setup: [
+      { title: 'Clone', code: CLONE },
+      {
+        title: 'Download the checkpoints (BF16 PLE for ≥128 GB RAM hosts)',
+        code: `hf download kutup-project/Qwen4-35B-A3B-abliterated-Quark-MXFP4-FP8Attn-BF16PLE \\
+  --local-dir ~/models/Qwen4-35B-A3B-abliterated-Quark-MXFP4-FP8Attn-BF16PLE
+hf download kutup-project/Qwen4-35B-A3B-Dflash2-FP8 \\
+  --local-dir ~/models/Qwen4-35B-A3B-Dflash2-FP8`,
+        note: 'For 32–64 GB RAM hosts or 1× R9700, substitute kutup-project/Qwen4-35B-A3B-abliterated-Quark-MXFP4-FP8Attn-FP8PLE (39 GB). BF16-attention fallback: kutup-project/Qwen4-35B-A3B-abliterated-Quark-MXFP4.',
+      },
+    ],
+    hardware: [
+      {
+        id: '2x-r9700',
+        engine: 'vllm/vllm-openai-rocm:v0.35.0 with qwen4/serve.sh',
+        context: '1,048,576 tokens (full 1M)',
+        concurrency: '8 requests (MAXSEQS)',
+        serve: [
+          {
+            title: 'Start (2× R9700, exact BF16 PLE)',
+            code: 'MODEL=Qwen4-35B-A3B-abliterated-Quark-MXFP4-FP8Attn-BF16PLE ./qwen4/serve.sh',
+            note: 'Identical runtime architecture, VRAM footprint (~23.9 GB/GPU), and 1.44M–2.34M KV pool as stock Qwen4-35B-A3B MXFP4. Not separately re-benchmarked on the 18-prompt suite.',
+          },
+          {
+            title: 'Start (2× R9700, compact FP8 PLE)',
+            code: 'MODEL=Qwen4-35B-A3B-abliterated-Quark-MXFP4-FP8Attn-FP8PLE ./qwen4/serve.sh',
+          },
+        ],
+        metrics: [],
+      },
+      {
+        id: '1x-r9700',
+        engine: 'vllm/vllm-openai-rocm:v0.35.0 with qwen4/serve-tp1.sh',
+        context: '204,800 tokens',
+        concurrency: '1 request (MAXSEQS)',
+        serve: [
+          {
+            title: 'Start on 1× R9700 (FP8 PLE, ≤34 GB RAM)',
+            code: 'MODEL=Qwen4-35B-A3B-abliterated-Quark-MXFP4-FP8Attn-FP8PLE WAIT=1 ./qwen4/serve-tp1.sh',
+          },
+        ],
+        metrics: [],
+      },
+    ],
+    notes: [
+      'Quantized from OrcaRouter’s abliterated Qwen4-35B-A3B BF16 release using the same AMD Quark MXFP4 + FP8-Attention pipeline as our stock Qwen4 checkpoints.',
+      'All three variants (FP8Attn-BF16PLE, FP8Attn-FP8PLE, and Quark-MXFP4) are published on Hugging Face under kutup-project and work with kutup-project/Qwen4-35B-A3B-Dflash2-FP8.',
+    ],
+    sources: ['qwen4/README.md', 'qwen4/serve.sh'],
+    updated: '2026-12-15',
   },
 ]
 

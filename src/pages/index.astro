@@ -8,7 +8,7 @@ import KutupLogo from '../components/KutupLogo.astro'
 import { sortedRecipes } from '../data/recipes'
 import { LINKS } from '../consts'
 
-const featured = sortedRecipes().slice(0, 3)
+const featured = sortedRecipes().filter((r) => !r.uncensored).slice(0, 3)
 
 const stats = [
   { value: '221.5 tok/s', label: 'Qwen4-35B-A3B decode (T=0, 2× R9700)' },
@@ -96,8 +96,9 @@ hf download kutup-project/Qwen4-35B-A3B-Dflash2-FP8 \\
     <div class="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {featured.map((r) => <RecipeCard recipe={r} />)}
     </div>
-    <div class="mt-8 text-center">
+    <div class="mt-8 flex flex-wrap justify-center gap-3">
       <Button href="/recipes" variant="secondary">All recipes →</Button>
+      <Button href="/recipes#uncensored" variant="ghost">Uncensored models →</Button>
     </div>
   </Section>
 

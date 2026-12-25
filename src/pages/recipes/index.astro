@@ -5,8 +5,12 @@ import { sortedRecipes, HARDWARE, STATUS } from '../../data/recipes'
 import { LINKS } from '../../consts'
 
 const list = sortedRecipes()
+const standardCount = list.filter((r) => !r.uncensored).length
+const uncensoredCount = list.filter((r) => r.uncensored).length
 const pill =
   'cursor-pointer rounded-lg border border-border px-3 py-1.5 text-sm text-muted transition-colors hover:text-fg has-[:checked]:border-ice/60 has-[:checked]:bg-surface-2 has-[:checked]:text-fg'
+const tabPill =
+  'cursor-pointer rounded-lg px-3.5 py-2 text-sm font-medium text-muted transition-colors hover:text-fg has-[:checked]:bg-ice has-[:checked]:text-ink'
 ---
 
 <Base title="Recipes" description="Tested commands for serving LLMs with vLLM on one or two AMD Radeon AI PRO R9700 cards.">
@@ -25,25 +29,42 @@ const pill =
   </section>
 
   <section class="mx-auto max-w-6xl px-6 pb-20">
-    <form id="recipe-filter" class="flex flex-col gap-3 rounded-2xl border border-border bg-surface p-4 md:flex-row md:items-center md:justify-between" onsubmit="return false">
-      <input
-        type="search"
-        name="q"
-        placeholder="Search models, checkpoints, formats…"
-        aria-label="Search recipes"
-        class="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm text-fg placeholder:text-muted focus:border-ice/60 focus:outline-none md:max-w-xs"
-      />
-      <div class="flex flex-wrap gap-2" role="radiogroup" aria-label="Hardware">
-        <label class={pill}><input type="radio" name="hw" value="" class="sr-only" checked />All hardware</label>
-        {Object.entries(HARDWARE).map(([id, h]) => (
-          <label class={pill}><input type="radio" name="hw" value={id} class="sr-only" />{h.short}</label>
-        ))}
+    <form id="recipe-filter" class="space-y-3" onsubmit="return false">
+      <div class="inline-flex flex-wrap gap-1 rounded-xl border border-border bg-surface p-1" role="radiogroup" aria-label="Category">
+        <label class={tabPill}>
+          <input type="radio" name="tab" value="standard" class="sr-only" checked />
+          Standard <span class="ml-1 font-mono text-xs opacity-75">({standardCount})</span>
+        </label>
+        <label class={tabPill}>
+          <input type="radio" name="tab" value="uncensored" class="sr-only" />
+          Uncensored <span class="ml-1 font-mono text-xs opacity-75">({uncensoredCount})</span>
+        </label>
+        <label class={tabPill}>
+          <input type="radio" name="tab" value="all" class="sr-only" />
+          All <span class="ml-1 font-mono text-xs opacity-75">({list.length})</span>
+        </label>
       </div>
-      <div class="flex flex-wrap gap-2" role="radiogroup" aria-label="Status">
-        <label class={pill}><input type="radio" name="status" value="" class="sr-only" checked />Any status</label>
-        {Object.entries(STATUS).filter(([id]) => list.some((r) => r.status === id)).map(([id, s]) => (
-          <label class={pill}><input type="radio" name="status" value={id} class="sr-only" />{s.label}</label>
-        ))}
+
+      <div class="flex flex-col gap-3 rounded-2xl border border-border bg-surface p-4 md:flex-row md:items-center md:justify-between">
+        <input
+          type="search"
+          name="q"
+          placeholder="Search models, checkpoints, formats…"
+          aria-label="Search recipes"
+          class="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm text-fg placeholder:text-muted focus:border-ice/60 focus:outline-none md:max-w-xs"
+        />
+        <div class="flex flex-wrap gap-2" role="radiogroup" aria-label="Hardware">
+          <label class={pill}><input type="radio" name="hw" value="" class="sr-only" checked />All hardware</label>
+          {Object.entries(HARDWARE).map(([id, h]) => (
+            <label class={pill}><input type="radio" name="hw" value={id} class="sr-only" />{h.short}</label>
+          ))}
+        </div>
+        <div class="flex flex-wrap gap-2" role="radiogroup" aria-label="Status">
+          <label class={pill}><input type="radio" name="status" value="" class="sr-only" checked />Any status</label>
+          {Object.entries(STATUS).filter(([id]) => list.some((r) => r.status === id)).map(([id, s]) => (
+            <label class={pill}><input type="radio" name="status" value={id} class="sr-only" />{s.label}</label>
+          ))}
+        </div>
       </div>
     </form>
 
@@ -77,14 +98,28 @@ const pill =
   const cards = [...document.querySelectorAll<HTMLElement>('[data-recipe-card]')]
   const empty = document.getElementById('recipe-empty')!
 
+  // Honor ?tab=uncensored or #uncensored on initial load
+  const initialTab =
+    new URLSearchParams(window.location.search).get('tab') ||
+    window.location.hash.replace(/^#/, '')
+  if (initialTab === 'uncensored' || initialTab === 'all' || initialTab === 'standard') {
+    const radio = form.querySelector<HTMLInputElement>(`input[name="tab"][value="${initialTab}"]`)
+    if (radio) radio.checked = true
+  }
+
   function apply() {
     const data = new FormData(form)
+    const tab = String(data.get('tab') ?? 'standard')
     const q = String(data.get('q') ?? '').trim().toLowerCase()
     const hw = String(data.get('hw') ?? '')
     const status = String(data.get('status') ?? '')
     let shown = 0
     for (const card of cards) {
+      const isUncensored = card.dataset.uncensored === '1'
+      const tabOk =
+        tab === 'all' || (tab === 'uncensored' ? isUncensored : !isUncensored)
       const ok =
+        tabOk &&
         (!q || card.dataset.search!.includes(q)) &&
         (!hw || card.dataset.hardware!.split(' ').includes(hw)) &&
         (!status || card.dataset.status === status)
@@ -94,4 +129,6 @@ const pill =
     empty.classList.toggle('invisible', shown > 0)
   }
   form.addEventListener('input', apply)
+  form.addEventListener('change', apply)
+  apply()
 </script>
