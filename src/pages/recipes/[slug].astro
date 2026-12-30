@@ -74,21 +74,24 @@ const facts = [
     </div>
   </section>
 
-  <div class="mx-auto max-w-4xl space-y-14 px-6 pb-20">
-    <section>
-      <h2 class="text-2xl font-bold tracking-tight text-fg">1. Set up</h2>
+  <div class="mx-auto flex max-w-4xl flex-col gap-14 px-6 pb-20">
+    <section id="setup" class={hasDockerRun ? 'order-2' : 'order-1'}>
+      <h2 class="text-2xl font-bold tracking-tight text-fg">
+        {hasDockerRun ? '2. Set up from repo (optional)' : '1. Set up'}
+      </h2>
       <p class="mt-2 text-sm text-muted">
-        Linux with the amdgpu driver and Docker able to reach <code class="font-mono">/dev/kfd</code> and
-        <code class="font-mono">/dev/dri</code>. No host ROCm or Python.{recipe.disk && ` Disk: ${recipe.disk}.`}
+        {hasDockerRun ? (
+          <>
+            Only needed if you want to run <code class="font-mono">serve.sh</code> from the repository instead of the
+            one-command Docker Run above.{recipe.disk && ` Disk: ${recipe.disk}.`}
+          </>
+        ) : (
+          <>
+            Linux with the amdgpu driver and Docker able to reach <code class="font-mono">/dev/kfd</code> and
+            <code class="font-mono">/dev/dri</code>. No host ROCm or Python.{recipe.disk && ` Disk: ${recipe.disk}.`}
+          </>
+        )}
       </p>
-      {hasDockerRun && (
-        <p class="mt-3 rounded-xl border border-ice/30 bg-surface p-3.5 text-sm text-muted">
-          <strong class="text-fg">Quickest path:</strong> Skip step 1 and jump straight to{' '}
-          <a href="#serve" class="text-ice hover:underline">Docker Run in step 2</a> — our pre-baked{' '}
-          <code class="font-mono text-xs text-fg">ghcr.io/kutup-project/kutup-inference-rocm:v0.35.0-gfx1201</code>{' '}
-          image ships all compiled gfx1201 kernels and pulls checkpoints directly from Hugging Face.
-        </p>
-      )}
       <ol class="mt-6 space-y-6">
         {recipe.setup.map((s) => (
           <li>
@@ -100,9 +103,9 @@ const facts = [
       </ol>
     </section>
 
-    <section id="serve">
+    <section id="serve" class={hasDockerRun ? 'order-1' : 'order-2'}>
       <div class="flex flex-wrap items-end justify-between gap-4">
-        <h2 class="text-2xl font-bold tracking-tight text-fg">2. Serve</h2>
+        <h2 class="text-2xl font-bold tracking-tight text-fg">{hasDockerRun ? '1. Serve' : '2. Serve'}</h2>
         <div class="flex gap-2" role="radiogroup" aria-label="Hardware">
           {recipe.hardware.map((h, i) => (
             <label class="cursor-pointer rounded-lg border border-border px-3 py-1.5 text-sm text-muted transition-colors hover:text-fg has-[:checked]:border-ice/60 has-[:checked]:bg-surface-2 has-[:checked]:text-fg">
@@ -112,6 +115,12 @@ const facts = [
           ))}
         </div>
       </div>
+      {hasDockerRun && (
+        <p class="mt-2 text-sm text-muted">
+          Linux with the amdgpu driver and Docker able to reach <code class="font-mono">/dev/kfd</code> and
+          <code class="font-mono">/dev/dri</code>. No host ROCm, Python, or repo clone required.{recipe.disk && ` Disk: ${recipe.disk}.`}
+        </p>
+      )}
 
       <!-- Every panel shares one grid cell: the tallest sets the height, so
            switching hardware never moves the rest of the page. -->
@@ -168,7 +177,7 @@ const facts = [
     </section>
 
     {recipe.table && (
-      <section>
+      <section class="order-3">
         <h2 class="text-2xl font-bold tracking-tight text-fg">{recipe.table.caption}</h2>
         <div class="mt-6 overflow-x-auto rounded-2xl border border-border">
           <table class="w-full text-left text-sm">
@@ -185,7 +194,7 @@ const facts = [
       </section>
     )}
 
-    <section>
+    <section class="order-4">
       <h2 class="text-2xl font-bold tracking-tight text-fg">3. Use it</h2>
       <p class="mt-2 text-sm text-muted">
         OpenAI-compatible on <code class="font-mono">http://localhost:8080/v1</code>{hasAnthropic && (
@@ -199,7 +208,7 @@ const facts = [
       </div>
     </section>
 
-    <section>
+    <section class="order-5">
       <h2 class="text-2xl font-bold tracking-tight text-fg">Notes</h2>
       <ul class="mt-4 list-disc space-y-2 pl-5 text-sm text-muted">
         {recipe.notes.map((n) => <li>{n}</li>)}
