@@ -115,9 +115,9 @@ const facts = [
 
       <!-- Every panel shares one grid cell: the tallest sets the height, so
            switching hardware never moves the rest of the page. -->
-      <div class="mt-6 grid">
+      <div class="mt-6 grid grid-cols-1">
         {recipe.hardware.map((h, i) => (
-          <div data-hw-panel={h.id} class:list={['[grid-area:1/1] space-y-8', i !== 0 && 'invisible']} aria-hidden={i !== 0 ? 'true' : undefined}>
+          <div data-hw-panel={h.id} class:list={['[grid-area:1/1] min-w-0 space-y-8', i !== 0 && 'invisible']} aria-hidden={i !== 0 ? 'true' : undefined}>
             <dl class="grid gap-3 text-sm sm:grid-cols-3">
               <div class="rounded-xl border border-border bg-surface p-4">
                 <dt class="text-xs text-muted">Engine</dt><dd class="mt-1 text-fg">{h.engine}</dd>
