@@ -87,6 +87,8 @@ export const STATUS: Record<Status, { label: string; hint: string }> = {
 const CLONE = `git clone https://github.com/kutup-project/kutup-inference
 cd kutup-inference`
 
+const KUTUP_IMAGE = 'ghcr.io/kutup-project/kutup-inference-rocm:v0.35.0-gfx1201'
+
 export const recipes: Recipe[] = [
   {
     slug: 'qwen3.8-27b-mxfp4',
@@ -279,7 +281,29 @@ hf download kutup-project/Qwen4-35B-A3B-Dflash2-FP8 \\
         concurrency: '8 requests (MAXSEQS)',
         serve: [
           {
-            title: 'Start (recommended defaults)',
+            title: 'Docker Run (one command, no repo clone)',
+            code: `docker run -d --name kutup-qwen4 \\
+  --privileged --ipc=host --network=host --shm-size=16g \\
+  --device=/dev/kfd --device=/dev/dri \\
+  -v ~/.cache/huggingface:/root/.cache/huggingface \\
+  -e ROCR_VISIBLE_DEVICES=0,1 \\
+  -e RADIANCE_EMBED_HOST=0 -e RADIANCE_DYNAMIC_WIDTH=0 \\
+  ${KUTUP_IMAGE} \\
+  vllm serve kutup-project/Qwen4-35B-A3B-Quark-MXFP4-FP8Attn-FP8PLE \\
+    --served-model-name Qwen4-35B-A3B \\
+    --host 0.0.0.0 --port 8080 --trust-remote-code \\
+    --tensor-parallel-size 2 --gpu-memory-utilization 0.90 \\
+    --max-num-seqs 8 --max-num-batched-tokens 8192 \\
+    --kv-cache-dtype fp8 --attention-config.indexer_kv_dtype fp8 \\
+    --mamba-cache-dtype bfloat16 --mamba-ssm-cache-dtype float16 \\
+    --enable-prefix-caching --enable-prompt-tokens-details \\
+    --kv-offloading-backend native --kv-offloading-size 32 \\
+    --reasoning-parser qwen4 --enable-auto-tool-choice --tool-call-parser qwen4 \\
+    --speculative-config '{"method":"dflash","model":"kutup-project/Qwen4-35B-A3B-Dflash2-FP8","num_speculative_tokens":7,"kv_cache_dtype":"bfloat16","attention_backend":"TRITON_ATTN","draft_sample_method":"greedy"}'`,
+            note: 'Pre-baked gfx1201 HIP kernels + overlay — no git clone or hipcc build needed. Checkpoints download automatically into ~/.cache/huggingface.',
+          },
+          {
+            title: 'From repo (recommended defaults)',
             code: './qwen4/serve.sh',
             note: 'Uses ~/models by default (MODELS=/path to override), auto full 1M context, 64 GiB DDR5 L2 KV offload (KV_OFFLOAD_GB=64), and FP16 GDN SSM state. Native gfx1201 kernels build once into ~/.cache/radiance-qwen4/.',
           },
@@ -324,7 +348,27 @@ hf download kutup-project/Qwen4-35B-A3B-Dflash2-FP8 \\
         concurrency: '1 request (MAXSEQS)',
         serve: [
           {
-            title: 'Start on 1× R9700 (200K ctx, images on, ≤34 GB RAM)',
+            title: 'Docker Run (1× R9700, 200K ctx, ≤34 GB RAM)',
+            code: `docker run -d --name kutup-qwen4 \\
+  --privileged --ipc=host --network=host --shm-size=16g \\
+  --device=/dev/kfd --device=/dev/dri \\
+  -v ~/.cache/huggingface:/root/.cache/huggingface \\
+  -e ROCR_VISIBLE_DEVICES=0 -e HIP_VISIBLE_DEVICES=0 \\
+  -e RADIANCE_EMBED_HOST=0 -e RADIANCE_DYNAMIC_WIDTH=0 \\
+  ${KUTUP_IMAGE} \\
+  vllm serve kutup-project/Qwen4-35B-A3B-Quark-MXFP4-FP8Attn-FP8PLE \\
+    --served-model-name Qwen4-35B-A3B \\
+    --host 0.0.0.0 --port 8080 --trust-remote-code \\
+    --tensor-parallel-size 1 --max-model-len 204800 \\
+    --max-num-seqs 1 --max-num-batched-tokens 4096 \\
+    --kv-cache-dtype fp8 --attention-config.indexer_kv_dtype fp8 \\
+    --mamba-cache-dtype bfloat16 --mamba-ssm-cache-dtype float16 \\
+    --enable-prefix-caching --limit-mm-per-prompt '{"video":0}' \\
+    --reasoning-parser qwen4 --enable-auto-tool-choice --tool-call-parser qwen4 \\
+    --speculative-config '{"method":"dflash","model":"kutup-project/Qwen4-35B-A3B-Dflash2-FP8","num_speculative_tokens":7,"kv_cache_dtype":"bfloat16","attention_backend":"TRITON_ATTN","draft_sample_method":"greedy"}'`,
+          },
+          {
+            title: 'From repo (1× R9700, 200K ctx, images on, ≤34 GB RAM)',
             code: 'WAIT=1 ./qwen4/serve-tp1.sh',
             note: 'Uses FP8Attn-FP8PLE (~25.4 GiB total RAM), FP16 GDN SSM, 3.1 GiB KV (249,029 tokens), VIDEO=0, and IMG_MAX_PIXELS=4194304.',
           },
@@ -401,7 +445,27 @@ hf download kutup-project/Muse-Glimmer-1.5-30B-assistant-MXFP4 \\
         concurrency: '8 requests (MAXSEQS)',
         serve: [
           {
-            title: 'Start (2× R9700, full 1M context + DFlash-2 MXFP4 K=7 + FP8 KV)',
+            title: 'Docker Run (one command, no repo clone)',
+            code: `docker run -d --name kutup-muse \\
+  --privileged --ipc=host --network=host --shm-size=16g \\
+  --device=/dev/kfd --device=/dev/dri \\
+  -v ~/.cache/huggingface:/root/.cache/huggingface \\
+  -e ROCR_VISIBLE_DEVICES=0,1 \\
+  -e RADIANCE_EMBED_HOST=1 -e RADIANCE_DYNAMIC_WIDTH=1 \\
+  ${KUTUP_IMAGE} \\
+  vllm serve kutup-project/Muse-Glimmer-1.5-30B-Quark-AWQ-MXFP4 \\
+    --served-model-name Muse-Glimmer-1.5-30B \\
+    --host 0.0.0.0 --port 8080 \\
+    --tensor-parallel-size 2 --gpu-memory-utilization 0.80 \\
+    --kv-cache-memory-bytes 9750000000 --kv-cache-dtype fp8 \\
+    --max-num-seqs 8 --max-num-batched-tokens 8192 \\
+    --enable-prefix-caching --limit-mm-per-prompt '{"image":2,"video":0}' \\
+    --reasoning-parser muse_glimmer --enable-auto-tool-choice --tool-call-parser muse_glimmer \\
+    --speculative-config '{"method":"dflash","model":"kutup-project/Muse-Glimmer-1.5-30B-assistant-MXFP4","num_speculative_tokens":7,"kv_cache_dtype":"bfloat16","attention_backend":"TRITON_ATTN","draft_sample_method":"greedy"}'`,
+            note: 'Pre-baked gfx1201 HIP kernels + overlay — zero compile wait. Add --kv-offloading-backend native --kv-offloading-size 20 for ~8.1M total FP8 KV (+40 GB DDR5 RAM across TP=2).',
+          },
+          {
+            title: 'From repo (2× R9700, full 1M context + DFlash-2 MXFP4 K=7 + FP8 KV)',
             code: './muse-glimmer/serve.sh',
             note: 'Runs 281/281 MXFP4 linears on native radiance_mxfp4_fp8.so, fused sandwich_rms_quant across 103 layer boundaries (RADIANCE_SANDWICH_QUANT=1), fused silu_mul_quant across all 52 SwiGLU MLPs (RADIANCE_SILU_MUL_QUANT=1), 2-bit Draft/Verify LM head (exact top-128 rerank), host-RAM embed_tokens (+1.25 GiB/GPU), FP8 KV cache, and r4d.so 6-bit WHT6 P2P-BAR all-reduce. Pass KV_DTYPE=auto for BF16 KV (1.39M KV).',
           },
@@ -428,7 +492,25 @@ hf download kutup-project/Muse-Glimmer-1.5-30B-assistant-MXFP4 \\
         concurrency: '4 requests (MAXSEQS)',
         serve: [
           {
-            title: 'Start on card 0 (1× R9700, 128K ctx + DFlash-2 MXFP4 K=7 + FP8 KV)',
+            title: 'Docker Run (1× R9700, 128K ctx, one command)',
+            code: `docker run -d --name kutup-muse \\
+  --privileged --ipc=host --network=host --shm-size=16g \\
+  --device=/dev/kfd --device=/dev/dri \\
+  -v ~/.cache/huggingface:/root/.cache/huggingface \\
+  -e ROCR_VISIBLE_DEVICES=0 -e HIP_VISIBLE_DEVICES=0 \\
+  -e RADIANCE_EMBED_HOST=1 -e RADIANCE_DYNAMIC_WIDTH=1 \\
+  ${KUTUP_IMAGE} \\
+  vllm serve kutup-project/Muse-Glimmer-1.5-30B-Quark-AWQ-MXFP4 \\
+    --served-model-name Muse-Glimmer-1.5-30B \\
+    --host 0.0.0.0 --port 8080 \\
+    --tensor-parallel-size 1 --gpu-memory-utilization 0.90 \\
+    --max-model-len 131072 --max-num-seqs 4 --max-num-batched-tokens 4096 \\
+    --kv-cache-dtype fp8 --enable-prefix-caching --limit-mm-per-prompt '{"image":2,"video":0}' \\
+    --reasoning-parser muse_glimmer --enable-auto-tool-choice --tool-call-parser muse_glimmer \\
+    --speculative-config '{"method":"dflash","model":"kutup-project/Muse-Glimmer-1.5-30B-assistant-MXFP4","num_speculative_tokens":7,"kv_cache_dtype":"bfloat16","attention_backend":"TRITON_ATTN","draft_sample_method":"greedy"}'`,
+          },
+          {
+            title: 'From repo (1× R9700, 128K ctx + DFlash-2 MXFP4 K=7 + FP8 KV)',
             code: 'GPUS=0 ./muse-glimmer/serve.sh',
             note: 'Enables RADIANCE_EMBED_HOST=1, RADIANCE_SILU_MUL_QUANT=1, RADIANCE_SANDWICH_QUANT=1, and FP8 KV automatically on TP=1 so AWQ-MXFP4 + assistant-MXFP4 + 159.4K KV fit on one 32 GB R9700 (65.3–78.9 tok/s vs 16.0 tok/s without specdec). Pass DRAFTER= for 265K+ KV without specdec.',
           },
@@ -486,7 +568,24 @@ hf download kutup-project/Muse-Glimmer-1.5-30B-assistant-MXFP4 \\
         concurrency: '8 requests (MAXSEQS)',
         serve: [
           {
-            title: 'Start (2× R9700, 128K context)',
+            title: 'Docker Run (one command, no repo clone)',
+            code: `docker run -d --name kutup-medgemma \\
+  --privileged --ipc=host --network=host --shm-size=16g \\
+  --device=/dev/kfd --device=/dev/dri \\
+  -v ~/.cache/huggingface:/root/.cache/huggingface \\
+  -e HF_TOKEN="$HF_TOKEN" -e ROCR_VISIBLE_DEVICES=0,1 \\
+  -e RADIANCE_EMBED_HOST=0 -e RADIANCE_DYNAMIC_WIDTH=0 \\
+  ${KUTUP_IMAGE} \\
+  vllm serve kutup-project/medgemma-27b-it-Quark-AWQ-MXFP4 \\
+    --served-model-name medgemma-27b-it \\
+    --host 0.0.0.0 --port 8080 \\
+    --tensor-parallel-size 2 --gpu-memory-utilization 0.90 \\
+    --max-num-seqs 8 --max-num-batched-tokens 8192 \\
+    --kv-cache-dtype auto --enable-prefix-caching`,
+            note: 'Requires HF_TOKEN with access to Google’s Health AI Developer Foundations Terms of Use.',
+          },
+          {
+            title: 'From repo (2× R9700, 128K context)',
             code: './medgemma/serve.sh',
             note: 'Uses ~/models by default (MODELS=/path to override), native radiance_mxfp4_fp8.so (248/248 linears), and r4d.so P2P-BAR all-reduce.',
           },
@@ -646,7 +745,27 @@ hf download kutup-project/Muse-Glimmer-1.5-30B-assistant-MXFP4 \\
         concurrency: '8 requests (MAXSEQS)',
         serve: [
           {
-            title: 'Start (2× R9700, full 1M context + DFlash-2 MXFP4 K=7 + FP8 KV)',
+            title: 'Docker Run (one command, no repo clone)',
+            code: `docker run -d --name kutup-muse-unbound \\
+  --privileged --ipc=host --network=host --shm-size=16g \\
+  --device=/dev/kfd --device=/dev/dri \\
+  -v ~/.cache/huggingface:/root/.cache/huggingface \\
+  -e HF_TOKEN="$HF_TOKEN" -e ROCR_VISIBLE_DEVICES=0,1 \\
+  -e RADIANCE_EMBED_HOST=1 -e RADIANCE_DYNAMIC_WIDTH=1 \\
+  ${KUTUP_IMAGE} \\
+  vllm serve kutup-project/Muse-Glimmer-1.5-30B-Unbound-Quark-AWQ-MXFP4 \\
+    --served-model-name Muse-Glimmer-1.5-30B \\
+    --host 0.0.0.0 --port 8080 \\
+    --tensor-parallel-size 2 --gpu-memory-utilization 0.80 \\
+    --kv-cache-memory-bytes 9750000000 --kv-cache-dtype fp8 \\
+    --max-num-seqs 8 --max-num-batched-tokens 8192 \\
+    --enable-prefix-caching --limit-mm-per-prompt '{"image":2,"video":0}' \\
+    --reasoning-parser muse_glimmer --enable-auto-tool-choice --tool-call-parser muse_glimmer \\
+    --speculative-config '{"method":"dflash","model":"kutup-project/Muse-Glimmer-1.5-30B-assistant-MXFP4","num_speculative_tokens":7,"kv_cache_dtype":"bfloat16","attention_backend":"TRITON_ATTN","draft_sample_method":"greedy"}'`,
+            note: 'Requires HF_TOKEN (auto-gated on Hugging Face). Add --kv-offloading-backend native --kv-offloading-size 20 for ~8.1M total FP8 KV (+40 GB DDR5 RAM).',
+          },
+          {
+            title: 'From repo (2× R9700, full 1M context + DFlash-2 MXFP4 K=7 + FP8 KV)',
             code: 'MODEL=Muse-Glimmer-1.5-30B-Unbound-Quark-AWQ-MXFP4 ./muse-glimmer/serve.sh',
             note: 'Runs the exact same Radiance gfx1201 MXFP4 stack as stock Muse-Glimmer (281/281 native MXFP4 linears, 103 sandwich_rms_quant sites, 52 silu_mul_quant layers, 2-bit Draft/Verify LM head, host-RAM embed_tokens, FP8 KV).',
           },
@@ -672,7 +791,25 @@ hf download kutup-project/Muse-Glimmer-1.5-30B-assistant-MXFP4 \\
         concurrency: '4 requests (MAXSEQS)',
         serve: [
           {
-            title: 'Start on card 0 (1× R9700, 128K ctx + DFlash-2 MXFP4 K=7 + FP8 KV)',
+            title: 'Docker Run (1× R9700, 128K ctx, one command)',
+            code: `docker run -d --name kutup-muse-unbound \\
+  --privileged --ipc=host --network=host --shm-size=16g \\
+  --device=/dev/kfd --device=/dev/dri \\
+  -v ~/.cache/huggingface:/root/.cache/huggingface \\
+  -e HF_TOKEN="$HF_TOKEN" -e ROCR_VISIBLE_DEVICES=0 -e HIP_VISIBLE_DEVICES=0 \\
+  -e RADIANCE_EMBED_HOST=1 -e RADIANCE_DYNAMIC_WIDTH=1 \\
+  ${KUTUP_IMAGE} \\
+  vllm serve kutup-project/Muse-Glimmer-1.5-30B-Unbound-Quark-AWQ-MXFP4 \\
+    --served-model-name Muse-Glimmer-1.5-30B \\
+    --host 0.0.0.0 --port 8080 \\
+    --tensor-parallel-size 1 --gpu-memory-utilization 0.90 \\
+    --max-model-len 131072 --max-num-seqs 4 --max-num-batched-tokens 4096 \\
+    --kv-cache-dtype fp8 --enable-prefix-caching --limit-mm-per-prompt '{"image":2,"video":0}' \\
+    --reasoning-parser muse_glimmer --enable-auto-tool-choice --tool-call-parser muse_glimmer \\
+    --speculative-config '{"method":"dflash","model":"kutup-project/Muse-Glimmer-1.5-30B-assistant-MXFP4","num_speculative_tokens":7,"kv_cache_dtype":"bfloat16","attention_backend":"TRITON_ATTN","draft_sample_method":"greedy"}'`,
+          },
+          {
+            title: 'From repo (1× R9700, 128K ctx + DFlash-2 MXFP4 K=7 + FP8 KV)',
             code: 'GPUS=0 MODEL=Muse-Glimmer-1.5-30B-Unbound-Quark-AWQ-MXFP4 ./muse-glimmer/serve.sh',
             note: 'Enables RADIANCE_EMBED_HOST=1, RADIANCE_SILU_MUL_QUANT=1, RADIANCE_SANDWICH_QUANT=1, and FP8 KV automatically on TP=1.',
           },
@@ -730,7 +867,28 @@ hf download kutup-project/Qwen4-35B-A3B-Dflash2-FP8 \\
         concurrency: '8 requests (MAXSEQS)',
         serve: [
           {
-            title: 'Start (2× R9700, exact BF16 PLE)',
+            title: 'Docker Run (one command, exact BF16 PLE)',
+            code: `docker run -d --name kutup-qwen4-abliterated \\
+  --privileged --ipc=host --network=host --shm-size=16g \\
+  --device=/dev/kfd --device=/dev/dri \\
+  -v ~/.cache/huggingface:/root/.cache/huggingface \\
+  -e ROCR_VISIBLE_DEVICES=0,1 \\
+  -e RADIANCE_EMBED_HOST=0 -e RADIANCE_DYNAMIC_WIDTH=0 \\
+  ${KUTUP_IMAGE} \\
+  vllm serve kutup-project/Qwen4-35B-A3B-abliterated-Quark-MXFP4-FP8Attn-BF16PLE \\
+    --served-model-name Qwen4-35B-A3B \\
+    --host 0.0.0.0 --port 8080 --trust-remote-code \\
+    --tensor-parallel-size 2 --gpu-memory-utilization 0.80 \\
+    --max-num-seqs 8 --max-num-batched-tokens 8192 \\
+    --kv-cache-dtype fp8 --attention-config.indexer_kv_dtype fp8 \\
+    --mamba-cache-dtype bfloat16 --mamba-ssm-cache-dtype float16 \\
+    --enable-prefix-caching --enable-prompt-tokens-details \\
+    --reasoning-parser qwen4 --enable-auto-tool-choice --tool-call-parser qwen4 \\
+    --speculative-config '{"method":"dflash","model":"kutup-project/Qwen4-35B-A3B-Dflash2-FP8","num_speculative_tokens":7,"kv_cache_dtype":"bfloat16","attention_backend":"TRITON_ATTN","draft_sample_method":"greedy"}'`,
+            note: 'Exact BF16 PLE shards (64.9 GB host RAM). Substitute FP8Attn-FP8PLE in the model ID for 32–64 GB RAM hosts.',
+          },
+          {
+            title: 'From repo (2× R9700, exact BF16 PLE)',
             code: 'MODEL=Qwen4-35B-A3B-abliterated-Quark-MXFP4-FP8Attn-BF16PLE ./qwen4/serve.sh',
             note: 'Exact BF16 PLE shards (64.9 GB host RAM) with ~23.9 GB VRAM and 1.38M–2.34M KV pool (pass KV_MEM=15500000000 for 2.34M KV).',
           },

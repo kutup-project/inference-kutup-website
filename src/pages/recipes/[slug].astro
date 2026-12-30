@@ -34,6 +34,7 @@ const anthropic = `curl http://localhost:8080/v1/messages \\
   -H 'anthropic-version: 2023-06-01' \\
   -d '{"model":"${recipe.servedName}","max_tokens":256,"messages":[{"role":"user","content":"Hello!"}]}'`
 const hasAnthropic = recipe.hardware.some((h) => h.engine.includes('v0.35'))
+const hasDockerRun = recipe.hardware.some((h) => h.serve.some((s) => s.title.startsWith('Docker Run')))
 
 const facts = [
   ['Checkpoint', recipe.checkpoint],
@@ -80,6 +81,14 @@ const facts = [
         Linux with the amdgpu driver and Docker able to reach <code class="font-mono">/dev/kfd</code> and
         <code class="font-mono">/dev/dri</code>. No host ROCm or Python.{recipe.disk && ` Disk: ${recipe.disk}.`}
       </p>
+      {hasDockerRun && (
+        <p class="mt-3 rounded-xl border border-ice/30 bg-surface p-3.5 text-sm text-muted">
+          <strong class="text-fg">Quickest path:</strong> Skip step 1 and jump straight to{' '}
+          <a href="#serve" class="text-ice hover:underline">Docker Run in step 2</a> — our pre-baked{' '}
+          <code class="font-mono text-xs text-fg">ghcr.io/kutup-project/kutup-inference-rocm:v0.35.0-gfx1201</code>{' '}
+          image ships all compiled gfx1201 kernels and pulls checkpoints directly from Hugging Face.
+        </p>
+      )}
       <ol class="mt-6 space-y-6">
         {recipe.setup.map((s) => (
           <li>
