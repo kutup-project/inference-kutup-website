@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
 interface Props {
   text: string
@@ -12,10 +12,13 @@ export default function CopyButton({
   copiedLabel = '✓ Copied',
 }: Props) {
   const [copied, setCopied] = useState(false)
+  const btnRef = useRef<HTMLButtonElement>(null)
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText(text)
+      const liveText =
+        btnRef.current?.closest('[data-code-block]')?.querySelector('code')?.textContent ?? text
+      await navigator.clipboard.writeText(liveText)
       setCopied(true)
       setTimeout(() => setCopied(false), 1800)
     } catch {
@@ -25,6 +28,7 @@ export default function CopyButton({
 
   return (
     <button
+      ref={btnRef}
       type="button"
       onClick={copy}
       aria-label={copied ? copiedLabel : label}

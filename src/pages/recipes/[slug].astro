@@ -139,9 +139,61 @@ const facts = [
               </div>
             </dl>
 
+            {h.kvOffload && (
+              <div
+                class="rounded-xl border border-border bg-surface p-4"
+                data-kv-offload
+                data-tp={h.kvOffload.tp}
+                data-vram-tokens={h.kvOffload.vramTokens}
+                data-tokens-per-gb={h.kvOffload.tokensPerGb}
+                data-default-ram={h.kvOffload.defaultRamGb}
+                data-max-ram={h.kvOffload.maxRamGb}
+                data-ctx-tokens={h.kvOffload.contextTokens}
+              >
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div class="text-xs font-medium text-fg">Host RAM KV Offload (L2 Prefix Cache)</div>
+                    <div class="mt-0.5 text-xs text-muted">
+                      Optional DDR5 RAM pool for offloaded KV blocks (0 GB = pure VRAM only).
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <input
+                      type="number"
+                      min="0"
+                      max={h.kvOffload.maxRamGb}
+                      step={h.kvOffload.tp === 2 ? 4 : 2}
+                      value={h.kvOffload.defaultRamGb}
+                      aria-label="Host RAM KV offload in GB"
+                      data-kv-input
+                      class="w-20 rounded-lg border border-border bg-surface-2 px-2.5 py-1 text-right font-mono text-sm text-fg focus:border-ice focus:outline-none"
+                    />
+                    <span class="font-mono text-xs text-muted">GB RAM</span>
+                  </div>
+                </div>
+                <input
+                  type="range"
+                  min="0"
+                  max={h.kvOffload.maxRamGb}
+                  step={h.kvOffload.tp === 2 ? 4 : 2}
+                  value={h.kvOffload.defaultRamGb}
+                  aria-label="Host RAM KV offload slider"
+                  data-kv-slider
+                  class="mt-3 w-full cursor-pointer accent-ice"
+                />
+                <div class="mt-2 flex flex-wrap items-baseline justify-between gap-2 text-xs">
+                  <span class="text-muted">
+                    Estimated KV cache:{' '}
+                    <strong class="font-mono text-fg" data-kv-est></strong>
+                  </span>
+                  <span class="font-mono text-muted" data-kv-detail></span>
+                </div>
+              </div>
+            )}
+
             <div class="space-y-6">
               {h.serve.map((s) => (
-                <div>
+                <div data-serve-step={s.title.startsWith('Docker Run') ? 'docker-run' : undefined}>
                   <h3 class="mb-2 text-sm font-semibold text-fg">{s.title}</h3>
                   <CodeBlock code={s.code} />
                   {s.note && <p class="mt-2 text-sm text-muted">{s.note}</p>}
@@ -247,4 +299,71 @@ const facts = [
       url.searchParams.set('hardware', r.value)
       history.replaceState(null, '', url)
     })
+
+  // Host RAM KV Offload slider + live Docker Run flag & estimated KV cache updater.
+  const fmtTok = (n: number) =>
+    n >= 1_000_000 ? `${(n / 1_000_000).toFixed(2)}M tok` : `${Math.round(n / 1_000)}K tok`
+  const fmtCtx = (n: number) => (n >= 1_000_000 ? '1M' : `${Math.round(n / 1024)}K`)
+
+  for (const panel of panels) {
+    const box = panel.querySelector<HTMLElement>('[data-kv-offload]')
+    if (!box) continue
+    const slider = box.querySelector<HTMLInputElement>('[data-kv-slider]')!
+    const input = box.querySelector<HTMLInputElement>('[data-kv-input]')!
+    const estEl = box.querySelector<HTMLElement>('[data-kv-est]')!
+    const detailEl = box.querySelector<HTMLElement>('[data-kv-detail]')!
+    const codeEl = panel.querySelector<HTMLElement>('[data-serve-step="docker-run"] code')
+
+    const tp = Number(box.dataset.tp || 1)
+    const vramTokens = Number(box.dataset.vramTokens || 0)
+    const tokensPerGb = Number(box.dataset.tokensPerGb || 0)
+    const maxRam = Number(box.dataset.maxRam || 160)
+    const ctxTokens = Number(box.dataset.ctxTokens || 1_048_576)
+    const baseCode = codeEl?.textContent ?? ''
+
+    const applyRam = (rawGb: number) => {
+      const gb = Math.max(0, Math.min(maxRam, Number.isFinite(rawGb) ? Math.round(rawGb) : 0))
+      const perWorker = tp > 1 ? Math.round((gb / tp) * 10) / 10 : gb
+      const ramTokens = gb * tokensPerGb
+      const totalTokens = vramTokens + ramTokens
+      const conc = (totalTokens / ctxTokens).toFixed(2)
+
+      slider.value = String(gb)
+      input.value = String(gb)
+      estEl.textContent = `~${fmtTok(totalTokens)} (${conc}× @ ${fmtCtx(ctxTokens)})`
+      detailEl.textContent =
+        gb > 0
+          ? `${fmtTok(vramTokens)} VRAM + ${fmtTok(ramTokens)} RAM · --kv-offloading-size ${perWorker}${tp > 1 ? ` × TP=${tp}` : ''}`
+          : `${fmtTok(vramTokens)} pure VRAM`
+
+      if (codeEl) {
+        const cleaned = baseCode.replace(/\n\s*--kv-offloading-backend native --kv-offloading-size [\d.]+ \\/g, '')
+        if (gb > 0) {
+          const flagLine = `\n    --kv-offloading-backend native --kv-offloading-size ${perWorker} \\`
+          if (cleaned.includes('\n    --reasoning-parser ')) {
+            codeEl.textContent = cleaned.replace('\n    --reasoning-parser ', `${flagLine}\n    --reasoning-parser `)
+          } else if (cleaned.includes('\n    --speculative-config ')) {
+            codeEl.textContent = cleaned.replace('\n    --speculative-config ', `${flagLine}\n    --speculative-config `)
+          } else {
+            codeEl.textContent = `${cleaned} \\\n    --kv-offloading-backend native --kv-offloading-size ${perWorker}`
+          }
+        } else {
+          codeEl.textContent = cleaned
+        }
+      }
+    }
+
+    const urlRam = new URLSearchParams(location.search).get('ram')
+    applyRam(urlRam !== null ? Number(urlRam) : Number(box.dataset.defaultRam || 0))
+
+    slider.addEventListener('input', () => applyRam(Number(slider.value)))
+    input.addEventListener('input', () => applyRam(Number(input.value)))
+    const syncUrl = () => {
+      const url = new URL(location.href)
+      url.searchParams.set('ram', input.value)
+      history.replaceState(null, '', url)
+    }
+    slider.addEventListener('change', syncUrl)
+    input.addEventListener('change', syncUrl)
+  }
 </script>

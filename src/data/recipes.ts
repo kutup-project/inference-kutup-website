@@ -24,6 +24,21 @@ export interface Speed {
   at: string
 }
 
+export interface KvOffloadSpec {
+  /** Tensor-parallel degree (total RAM = per-worker --kv-offloading-size * tp). */
+  tp: number
+  /** Pure-VRAM KV token pool without CPU offload. */
+  vramTokens: number
+  /** Approximate extra KV tokens per total GB of host DDR5 RAM. */
+  tokensPerGb: number
+  /** Initial total host RAM offload in GB shown in the slider. */
+  defaultRamGb: number
+  /** Maximum slider value in total GB. */
+  maxRamGb: number
+  /** Target context length for concurrency multiplier display. */
+  contextTokens: number
+}
+
 export interface HardwareConfig {
   id: HardwareId
   /** Prompt reading speed; absent when not measured on this hardware. */
@@ -32,6 +47,8 @@ export interface HardwareConfig {
   decode?: Speed
   /** Available KV-cache token pool; absent when not measured on this hardware. */
   kvPool?: Speed
+  /** Optional interactive Host RAM KV offload estimator for Docker Run. */
+  kvOffload?: KvOffloadSpec
   /** Engine and image this configuration runs. */
   engine: string
   context: string
@@ -276,6 +293,7 @@ hf download kutup-project/Qwen4-35B-A3B-Dflash2-FP8 \\
         prefill: { value: '13,082 tok/s', at: '50K-token cold prompt (3.80s)' },
         decode: { value: '221.5 tok/s', at: 'one stream, T=0' },
         kvPool: { value: '2.34M tok', at: 'w/ KV_MEM (1.44M default)' },
+        kvOffload: { tp: 2, vramTokens: 1_440_000, tokensPerGb: 76_000, defaultRamGb: 64, maxRamGb: 160, contextTokens: 1_048_576 },
         engine: 'vllm/vllm-openai-rocm:v0.35.0 with the qwen4/ overlay',
         context: '1,048,576 tokens (auto)',
         concurrency: '8 requests (MAXSEQS)',
@@ -440,6 +458,7 @@ hf download kutup-project/Muse-Glimmer-1.5-30B-assistant-MXFP4 \\
         prefill: { value: '2,905 tok/s', at: '7.3K cold prompt (2.52s, WHT6 AR)' },
         decode: { value: '190.0 tok/s', at: 'one stream, T=0 (DFlash-2 K=7 + sandwich_rms_quant + silu_mul_quant)' },
         kvPool: { value: '2.65M tok', at: '9.75 GB/GPU, FP8 KV (2.53× @ 1M)' },
+        kvOffload: { tp: 2, vramTokens: 2_653_671, tokensPerGb: 136_000, defaultRamGb: 0, maxRamGb: 160, contextTokens: 1_048_576 },
         engine: 'vllm/vllm-openai-rocm:v0.35.0 with muse-glimmer/serve.sh',
         context: '1,048,576 tokens (full 1M)',
         concurrency: '8 requests (MAXSEQS)',
@@ -487,6 +506,7 @@ hf download kutup-project/Muse-Glimmer-1.5-30B-assistant-MXFP4 \\
         prefill: { value: '1,678 tok/s', at: '6.3K cold prompt + 32 tok decode (3.73s, NIAH PASS)' },
         decode: { value: '78.9 tok/s', at: 'one stream, T=0 (DFlash-2 K=7 + sandwich_rms_quant + silu_mul_quant)' },
         kvPool: { value: '159.4K tok', at: 'FP8 KV (1.22× @ 128K)' },
+        kvOffload: { tp: 1, vramTokens: 159_403, tokensPerGb: 136_000, defaultRamGb: 0, maxRamGb: 128, contextTokens: 131_072 },
         engine: 'vllm/vllm-openai-rocm:v0.35.0 with muse-glimmer/serve.sh',
         context: '131,072 tokens',
         concurrency: '4 requests (MAXSEQS)',
@@ -740,6 +760,7 @@ hf download kutup-project/Muse-Glimmer-1.5-30B-assistant-MXFP4 \\
         prefill: { value: '5,434 tok/s', at: '11.1K cold prompt (2.05s)' },
         decode: { value: '221.2 tok/s', at: 'one stream, T=0 (DFlash-2 K=7 + sandwich_rms_quant + silu_mul_quant)' },
         kvPool: { value: '2.65M tok', at: '9.75 GB/GPU, FP8 KV (2.53× @ 1M)' },
+        kvOffload: { tp: 2, vramTokens: 2_653_671, tokensPerGb: 136_000, defaultRamGb: 0, maxRamGb: 160, contextTokens: 1_048_576 },
         engine: 'vllm/vllm-openai-rocm:v0.35.0 with muse-glimmer/serve.sh',
         context: '1,048,576 tokens (full 1M)',
         concurrency: '8 requests (MAXSEQS)',
@@ -786,6 +807,7 @@ hf download kutup-project/Muse-Glimmer-1.5-30B-assistant-MXFP4 \\
         prefill: { value: '3,254 tok/s', at: '8.1K cold prompt (2.48s)' },
         decode: { value: '60.4 tok/s', at: 'one stream, T=0 (DFlash-2 K=7 + sandwich_rms_quant + silu_mul_quant)' },
         kvPool: { value: '156.9K tok', at: 'FP8 KV (1.20× @ 128K)' },
+        kvOffload: { tp: 1, vramTokens: 156_912, tokensPerGb: 136_000, defaultRamGb: 0, maxRamGb: 128, contextTokens: 131_072 },
         engine: 'vllm/vllm-openai-rocm:v0.35.0 with muse-glimmer/serve.sh',
         context: '131,072 tokens',
         concurrency: '4 requests (MAXSEQS)',
@@ -862,6 +884,7 @@ hf download kutup-project/Qwen4-35B-A3B-Dflash2-FP8 \\
         prefill: { value: '11,593 tok/s', at: '14.1K cold prompt (1.22s)' },
         decode: { value: '150.7 tok/s', at: 'one stream, T=0 (DFlash2-FP8 K=7)' },
         kvPool: { value: '1.38M tok', at: 'GPU_UTIL=0.80 (1.32× @ 1M)' },
+        kvOffload: { tp: 2, vramTokens: 1_380_798, tokensPerGb: 76_000, defaultRamGb: 0, maxRamGb: 160, contextTokens: 1_048_576 },
         engine: 'vllm/vllm-openai-rocm:v0.35.0 with qwen4/serve.sh',
         context: '1,048,576 tokens (full 1M)',
         concurrency: '8 requests (MAXSEQS)',

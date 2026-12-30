@@ -9,7 +9,7 @@ const { code, title = 'shell' } = Astro.props
 const trimmed = code.replace(/\n$/, '')
 ---
 
-<div class="min-w-0 overflow-hidden rounded-xl border border-border bg-surface-2">
+<div data-code-block class="min-w-0 overflow-hidden rounded-xl border border-border bg-surface-2">
   <div class="flex items-center justify-between border-b border-border bg-surface px-4 py-2">
     <span class="font-mono text-xs text-muted">{title}</span>
     <CopyButton client:visible text={trimmed} />
