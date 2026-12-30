@@ -33,7 +33,7 @@ const anthropic = `curl http://localhost:8080/v1/messages \\
   -H 'Content-Type: application/json' \\
   -H 'anthropic-version: 2023-06-01' \\
   -d '{"model":"${recipe.servedName}","max_tokens":256,"messages":[{"role":"user","content":"Hello!"}]}'`
-const hasAnthropic = recipe.hardware.some((h) => h.engine.includes('v0.35'))
+const hasAnthropic = recipe.hardware.some((h) => h.engine.includes('v0.35') || h.engine.includes('v0.36'))
 const hasDockerRun = recipe.hardware.some((h) => h.serve.some((s) => s.title.startsWith('Docker Run')))
 
 const facts = [
